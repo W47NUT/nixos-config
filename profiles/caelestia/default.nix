@@ -44,6 +44,17 @@ let
             --replace-fail '"xmllint"' '"${lib.getExe' pkgs.libxml2 "xmllint"}"'
         '';
       });
+  shortcuts = pkgs.writeShellApplication {
+    name = "caelestia-shortcuts";
+    runtimeInputs = [
+      pkgs.python3
+      pkgs.fuzzel
+      hyprland
+    ];
+    text = ''
+      exec python3 ${./shortcuts.py} "$@"
+    '';
+  };
   startShell = pkgs.writeShellScript "caelestia-session-start" ''
     export PATH=${
       lib.makeBinPath [
@@ -186,6 +197,7 @@ in
   environment.systemPackages = with pkgs; [
     shell
     cli
+    shortcuts
     polkit_gnome
     gnome-keyring
     gammastep
@@ -251,6 +263,7 @@ in
     "d %h/.config/caelestia 0700 - - -"
     "L+ %h/.config/caelestia/hypr-vars.lua - - - - ${./hypr-vars.lua}"
     "L+ %h/.config/caelestia/hypr-user.lua - - - - ${./hypr-user.lua}"
+    "L+ %h/.config/caelestia/shortcut-descriptions.lua - - - - ${./shortcut-descriptions.lua}"
     "C %h/.config/caelestia/shell.json 0600 - - - ${shellConfig}"
     "L+ %h/.config/caelestia/cli.json - - - - ${cliConfig}"
     "L+ %h/.config/caelestia/kitty.conf - - - - ${./kitty.conf}"
@@ -260,6 +273,7 @@ in
   ];
 
   # Expose reproducible artifacts for isolated builds and config validation.
+  system.build.caelestia-shortcuts = shortcuts;
   system.build.caelestia-shell = shell;
   system.build.caelestia-cli = cli;
   system.build.caelestia-cli-config = cliConfig;

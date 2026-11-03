@@ -1,3 +1,5 @@
+-- Add descriptions through the supported early user hook; no upstream edits.
+require("shortcut-descriptions")
 return {
     terminal = "kitty --config ~/.config/caelestia/kitty.conf",
     browser = "brave",

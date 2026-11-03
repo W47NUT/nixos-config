@@ -74,6 +74,7 @@ Essential keys:
 | Key | Action |
 | --- | --- |
 | Super (press/release) | Caelestia launcher |
+| Super+/ | Searchable keyboard shortcut reference; press again to close |
 | Super+Return / Super+T | Kitty, with session-specific dynamic colors |
 | Super+W | Brave |
 | Super+E | Thunar |
@@ -100,6 +101,84 @@ workspace banks or exactly reproduce Niri's automatic trailing-empty workspace
 model. Workspace labels remain Hyprland's global IDs. The shell is seeded with
 `perMonitor=true`, `showUnoccupied=false` so it displays actual monitor ownership
 rather than synthesizing a global group of empty workspace buttons.
+
+## Keyboard shortcut reference
+
+Press **Super+/** (US keyboard: Hyprland keysym `slash`, without Shift) to open
+an overlay-layer, centered, searchable reference. Type part of a key, application
+or action (for example `Scrolling` or `monitor-local`); use arrows to browse.
+**Escape**, **Super+/** again, or **Enter** dismisses it. Selecting a row never
+executes its action. The reference includes scrolling column widths/fit,
+monitor-local workspace focus/moves, apps, shell controls, capture, groups,
+clipboard and media keys.
+
+The locked Caelestia shell's shortcut daemon/IPC interfaces and CLI were checked:
+there is no built-in shortcut-reference viewer. Hyprland exposes registered
+bindings through `hyprctl -j binds` but does not provide a reference UI. This
+implementation therefore reuses the existing Fuzzel dmenu interface and
+Caelestia-generated Fuzzel palette, rather than adding another shell/application
+framework or patching upstream QML. Rounded corners, readable monospace key
+columns, category labels and search highlighting use the wallpaper colors.
+Colors are read when opening; reopen after changing the palette. Before the
+first palette is generated, Fuzzel's default colors are the fallback.
+
+`caelestia-shortcuts` queries the **live compositor**, not a separately maintained
+list of chords. `shortcut-descriptions.lua`, loaded by the early `hypr-vars.lua`
+hook, adds descriptions to actual `hl.bind` registrations without changing their
+actions, flags or handles. Upstream labels follow the resolved `variables` table;
+the Xana overrides describe scrolling and local-workspace semantics. Future
+unlabelled bindings still appear with their raw dispatcher/argument; add semantic
+labels to the helper when introducing new Lua callbacks. The upstream wheel
+chords both navigate workspaces and interrupt the launcher; identical rows are
+coalesced with that combined meaning. The late `hypr-user.lua`
+hook registers the toggle exactly once. No upstream source or Niri/DMS bindings
+are changed. A private, session-specific control socket closes only this viewer;
+there is no broad `pkill fuzzel`. Fuzzel itself permits only one menu per Wayland
+display: dismiss an existing clipboard/emoji menu before opening the reference.
+
+Within the actual Hyprland session, inspect without opening a window:
+
+```sh
+caelestia-shortcuts --list
+hyprctl -j binds | jq '.[] | select(.modmask == 64 and .key == "slash")'
+```
+
+The command refuses to run outside a Hyprland instance. There is no persistent
+viewer daemon, global Fuzzel configuration write or laptop activation hook.
+
+### Reference validation
+
+```sh
+python3 tests/test-shortcuts.py
+lua tests/shortcut-descriptions.lua profiles/caelestia
+python3 tests/verify-caelestia.py
+```
+
+The extended integration test builds the packaged viewer, runs the actual pinned
+Hyprland Lua parser and records registrations while forwarding them unchanged.
+It checks all 137 registrations across 135 configured chords have descriptions
+and that Super+slash has exactly one registration (before deduplication). It also
+checks native workspace selectors and the existing host/fallback, PAM and
+palette-generation invariants.
+
+An optional real-UI smoke test uses **test-only** Sway/pixman and wtype on an
+isolated headless output; neither is added to the NixOS profile:
+
+```sh
+CAELESTIA_TEST_SWAY="$(nix build --no-link --print-out-paths --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.x86_64-linux.sway-unwrapped')/bin/sway" \
+CAELESTIA_TEST_WTYPE="$(nix build --no-link --print-out-paths --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.x86_64-linux.wtype')/bin/wtype" \
+CAELESTIA_TEST_FUZZEL="$(nix build --no-link --print-out-paths --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.x86_64-linux.fuzzel')" \
+python3 tests/verify-caelestia.py
+```
+
+For this change, flake evaluation, component builds, unit tests, the real Lua
+parser and generated-theme validation passed. Real Fuzzel launch and private
+socket/Escape/Enter dismissal were exercised under headless Sway, not on the laptop.
+A headless Hyprland launch was attempted but the server lacks its required
+GPU/GBM setup; live Hyprland IPC and physical Super+/ dispatch remain untested.
+The full system build was retried but stopped at the execution time limit while
+building the same inherited Bitwarden derivation documented below; a complete
+system build is not claimed. Nothing was deployed or activated.
 
 ## State, themes and fallback isolation
 
@@ -172,6 +251,8 @@ Keep a recovery TTY available before testing lock/suspend:
 - Test password unlock, wrong password handling, suspend/resume and lid behavior.
   Fingerprint/Howdy are disabled. PAM routes to the declared NixOS `caelestia`
   service, but a successful build is not proof of successful authentication.
+- Open Super+/, search for scrolling/workspace shortcuts, close with Escape and
+  Super+/ again; verify wallpaper colors and readable sizing on each output.
 - Test two displays: Super+Up/Down on one must leave the other unchanged; also
   test numeric bindings, window moves, plugging/unplugging and scaling.
 - Test PipeWire volume/media, NetworkManager, Bluetooth, brightness, DDC and power
