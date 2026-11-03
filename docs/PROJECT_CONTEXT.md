@@ -25,3 +25,9 @@ Arch install/update commands. Keep browser-policy sudo modifications disabled.
 and hardware/session tests. `tests/caelestia-eval.nix` checks host/fallback
 invariants; `tests/verify-caelestia.py` builds and exercises configuration in an
 isolated temporary HOME without activation.
+
+Validation caveat: the full target currently fails while building inherited
+Bitwarden Desktop 2026.5.0 (same derivation as baseline main). A temporary
+Bitwarden-excluded diagnostic system build passed, but no application was removed
+from the repository. Resolve that dependency before activation; see
+`docs/CAELESTIA.md` for exact results and untested desktop behaviors.

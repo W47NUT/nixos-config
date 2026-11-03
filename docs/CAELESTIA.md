@@ -132,6 +132,34 @@ NixOS does not ship Arch's Geoclue demo agent, so that autostart is removed.
 Change the coordinates in the Nix adaptation when moving. Sleep shortcut uses suspend, not suspend-then-hibernate;
 actual hibernation depends on machine swap/resume setup and is not provisioned.
 
+## Implementation validation results
+
+- `nix flake check --no-build --keep-going`: passed for x86_64-linux, including
+  both NixOS configurations. Existing flake-parts custom-output warnings remain;
+  other architectures were not checked.
+- Official shell/CLI, adapted dotfiles, Hyprland 0.55.4 and portal 1.3.12: built.
+- `python3 tests/verify-caelestia.py`: passed. This exercised the built Lua tree
+  through `Hyprland --verify-config` (`config ok`), CLI startup, actual wallpaper
+  palette generation and Kitty/Fuzzel template rendering, PAM/source patches,
+  host/fallback assertions, and absence of shared GTK/Fuzzel theme writes.
+- Final independent static review: no security or logic blockers identified.
+- The unmodified full `xana-dell` system build **failed** in the existing
+  `bitwarden-desktop-2026.5.0` package's `build:renderer`/Webpack step. The underlying
+  renderer failure was not diagnosed to a definitive root cause. Its derivation
+  is `/nix/store/75s2zv9ri8d6cldsm8c4v8gdy9n1is6a-bitwarden-desktop-2026.5.0.drv`;
+  evaluating main at `e1ce8158cf82f057931651b550836379f6617acd` produced the exact
+  same derivation. No package revision, security exception or application removal
+  was introduced to bypass this inherited failure.
+- A separate, temporary diagnostic evaluation of the complete system with only
+  Bitwarden omitted from the user package list **built successfully**, including
+  Niri, DMS, Dank Greeter and the Caelestia desktop. This exclusion is NOT in the
+  repository configuration. The normal full target remains blocked until the
+  existing Bitwarden package can be built or obtained from a suitable cache.
+
+Resolve that package blocker before activation; do not interpret the diagnostic
+build as a successful build of the unchanged full target. No configuration was
+activated or deployed, and no real graphical or authentication session was tested.
+
 ## Desktop acceptance checklist (requires the real laptop)
 
 Keep a recovery TTY available before testing lock/suspend:
