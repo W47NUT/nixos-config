@@ -1,0 +1,17 @@
+return {
+    terminal = "kitty --config ~/.config/caelestia/kitty.conf",
+    browser = "brave",
+    editor = "kitty --config ~/.config/caelestia/kitty.conf -e nvim",
+    fileExplorer = "thunar",
+    audioSettings = "pwvucontrol",
+    cursorTheme = "Bibata-Modern-Ice",
+    sleepGestureCmd = "systemctl suspend",
+    kbTerminal = { "SUPER + Return", "SUPER + T" },
+    -- Replace global numeric/group workspace actions with monitor-local
+    -- bindings in hypr-user.lua. The rest of upstream's bindings remain.
+    kbGoToWs = "",
+    kbGoToWsGroup = "",
+    kbMoveWinToWs = "",
+    kbMoveWinToWsSilent = "",
+    kbMoveWinToWsGroup = "",
+}

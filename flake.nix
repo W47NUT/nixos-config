@@ -17,6 +17,14 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Keep the shell's tested Qt/Quickshell dependency graph. Do not force it
+    # onto stable nixpkgs: the QML plugin and Quickshell must share a Qt ABI.
+    caelestia-shell.url = "github:caelestia-dots/shell";
+    caelestia-dots = {
+      url = "github:caelestia-dots/caelestia";
+      flake = false;
+    };
+
     flake-parts.url = "github:hercules-ci/flake-parts";
 
     atomic-vim = {

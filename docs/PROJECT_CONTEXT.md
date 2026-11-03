@@ -1,0 +1,27 @@
+# Project context
+
+## Machines and boundaries
+
+- Flake-parts dynamically discovers hosts via `hosts/default.nix`; this is not a
+  conventional single-file `nixosConfigurations` setup and has no Home Manager.
+- `profiles/xana` is the shared Niri + Dank Material Shell + Dank Greeter baseline.
+- `xana-dell` is the primary Dell machine, user `w47nut`, NixOS stateVersion 26.05.
+- `xana` is the original Lenovo Yoga, stateVersion 25.05. Do not infer that it is
+  the separate always-on server with a similar name.
+- Desktop experiments belong on feature branches. Implementation and validation
+  are repository work; activation and real desktop tests are owner-operated.
+
+## Caelestia feature
+
+`feat/caelestia-hyprland` adds `profiles/caelestia` only to xana-dell. It consumes
+pinned official shell+CLI and the full Lua dotfile source, using stable Hyprland's
+native scrolling layout. Niri remains the default login choice. DMS and its
+Wallust timer are scoped to niri.service on this host; Caelestia is launched only
+by the upstream Hyprland start hook. Avoid adding a second shell service.
+
+Preserve writable `hypr/scheme` and Caelestia runtime state. Do not run upstream
+Arch install/update commands. Keep browser-policy sudo modifications disabled.
+`docs/CAELESTIA.md` documents activation, state ownership, expected differences,
+and hardware/session tests. `tests/caelestia-eval.nix` checks host/fallback
+invariants; `tests/verify-caelestia.py` builds and exercises configuration in an
+isolated temporary HOME without activation.

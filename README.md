@@ -26,6 +26,13 @@ flake.nix                Flake inputs and exported configurations
 flake.lock               Pinned dependency versions
 ```
 
+## Experimental Caelestia desktop
+
+`feat/caelestia-hyprland` adds the complete Caelestia shell and upstream Hyprland
+Lua desktop on `xana-dell` only. Niri/DMS remains the default fallback and Dank
+Greeter remains installed. See [docs/CAELESTIA.md](docs/CAELESTIA.md) for build,
+first-login, keybinding, state ownership, and desktop acceptance checks.
+
 ## Dell rebuild commands
 
 Test the configuration without activating it:

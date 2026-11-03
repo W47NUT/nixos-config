@@ -1,0 +1,267 @@
+# Opt-in desktop profile: imported only by xana-dell, alongside profiles/xana.
+{
+  pkgs,
+  lib,
+  inputs,
+  ...
+}:
+let
+  system = pkgs.stdenv.hostPlatform.system;
+  hyprland = pkgs.hyprland; # 26.05 already includes Lua and native scrolling.
+  fuzzelForCaelestia = pkgs.writeShellScript "caelestia-fuzzel" ''
+    theme="$HOME/.local/state/caelestia/theme/fuzzel.ini"
+    if [ -r "$theme" ]; then
+      exec ${pkgs.fuzzel}/bin/fuzzel --config "$theme" "$@"
+    fi
+    exec ${pkgs.fuzzel}/bin/fuzzel "$@"
+  '';
+  cli =
+    (inputs.caelestia-shell.inputs.caelestia-cli.packages.${system}.default.override {
+      discordBin = "vesktop";
+      qtctStyle = "Fusion";
+    }).overrideAttrs
+      (old: {
+        # Upstream supplies a custom patchPhase without runHook postPatch.
+        patchPhase = (old.patchPhase or "") + ''
+          substituteInPlace src/caelestia/subcommands/{clipboard,emoji}.py \
+            --replace-fail '"fuzzel"' '"${fuzzelForCaelestia}"'
+        '';
+      });
+  shell =
+    (inputs.caelestia-shell.packages.${system}.with-cli.override {
+      caelestia-cli = cli;
+      inherit hyprland;
+    }).overrideAttrs
+      (old: {
+        # Use NixOS's PAM stack (absolute module paths + unix_chkpwd wrapper),
+        # not the bundled Arch pam_unix.so configuration.
+        postPatch = (old.postPatch or "") + ''
+          substituteInPlace modules/lock/Pam.qml \
+            --replace-fail 'config: "passwd"' 'config: "caelestia"' \
+            --replace-fail 'configDirectory: Quickshell.shellPath("assets/pam.d")' 'configDirectory: "/etc/pam.d"'
+            substituteInPlace modules/bar/popouts/kblayout/KbLayoutModel.qml \
+            --replace-fail '/usr/share/X11/xkb/rules/' '${pkgs.xkeyboard-config}/share/xkeyboard-config-2/rules/' \
+            --replace-fail '"xmllint"' '"${lib.getExe' pkgs.libxml2 "xmllint"}"'
+        '';
+      });
+  startShell = pkgs.writeShellScript "caelestia-session-start" ''
+    export PATH=${
+      lib.makeBinPath [
+        shell
+        cli
+        pkgs.coreutils
+        pkgs.systemd
+        pkgs.dbus
+      ]
+    }:$PATH
+    dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE
+    # A user timer left over from a previous Niri login must not wake DMS.
+    systemctl --user stop dms.service xana-wallust-sync.timer xana-wallust-sync.service
+    first_start=0
+    [ -s "$HOME/.local/state/caelestia/scheme.json" ] || first_start=1
+    if [ ! -s "$HOME/.local/state/caelestia/wallpaper/path.txt" ]; then
+      caelestia wallpaper -f "${../../assets/wallpapers/xana/forest.png}"
+    fi
+    if [ "$first_start" = 1 ]; then
+      caelestia scheme set -n dynamic
+    else
+      # Re-render new/updated templates without discarding the user's palette.
+      caelestia scheme set -n "$(caelestia scheme get -n)"
+    fi
+    exec caelestia shell -d
+  '';
+  dots = pkgs.runCommand "caelestia-hyprland-dotfiles" { } ''
+    cp -r ${inputs.caelestia-dots}/hypr $out
+    chmod -R u+w $out
+    substituteInPlace $out/hyprland/execs.lua \
+      --replace-fail '/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1' '${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1' \
+      --replace-fail 'hl.exec_cmd("/usr/lib/geoclue-2.0/demos/agent")' '-- Static Gammastep coordinates; no Geoclue demo agent on NixOS.' \
+      --replace-fail 'sleep 1 && gammastep' 'sleep 1 && gammastep -l 27.84:-82.79' \
+      --replace-fail 'caelestia shell -d' '${startShell}'
+    # QtEngine is Arch-specific. Fusion + qt6ct is available declaratively.
+    substituteInPlace $out/hyprland/env.lua \
+      --replace-fail '"QT_QPA_PLATFORMTHEME", "qtengine"' '"QT_QPA_PLATFORMTHEME", "qt6ct"'
+    # Reserve vertical arrows for monitor-local workspace navigation.
+    substituteInPlace $out/hyprland/keybinds.lua \
+      --replace-fail '{ "left", "right", "up", "down" }' '{ "left", "right" }' \
+      --replace-fail 'workspace = "-1"' 'workspace = "r-1"' \
+      --replace-fail 'workspace = "+1"' 'workspace = "r+1"' \
+      --replace-fail 'workspace = "-10"' 'workspace = "r-10"' \
+      --replace-fail 'workspace = "+10"' 'workspace = "r+10"'
+  '';
+  shellConfig = pkgs.writeText "caelestia-shell.json" (
+    builtins.toJSON {
+      general.apps = {
+        terminal = [
+          "kitty"
+          "--config"
+          "/home/w47nut/.config/caelestia/kitty.conf"
+        ];
+        explorer = [ "thunar" ];
+      };
+      paths.wallpaperDir = "/home/w47nut/.local/share/wallpapers/xana";
+      lock = {
+        enableFprint = false;
+        enableHowdy = false;
+      };
+      bar.workspaces = {
+        perMonitor = true;
+        showUnoccupied = false;
+      };
+    }
+  );
+  cliConfig = pkgs.writeText "caelestia-cli.json" (
+    builtins.toJSON {
+      toggles = {
+        sysmon.btop.command = [
+          "kitty"
+          "--config"
+          "/home/w47nut/.config/caelestia/kitty.conf"
+          "--class"
+          "btop"
+          "--title"
+          "btop"
+          "-e"
+          "btop"
+        ];
+        music.spotify.command = [ "spotify" ];
+      };
+      theme = {
+        enableTerm = false; # Do not recolor terminals outside this session.
+        enableHypr = true;
+        enableGtk = false; # Shared GTK/dconf belongs to the working fallback.
+        enableFuzzel = false; # Dedicated custom template + CLI-only wrapper.
+        # Avoid overwriting personal app configs, immutable btop links, /etc
+        # browser policies or Arch-only QtEngine/Spicetify installations.
+        enableQt = false;
+        enableChromium = false;
+        enableDiscord = false;
+        enableSpicetify = false;
+        enablePandora = false;
+        enableBtop = false;
+        enableNvtop = false;
+        enableHtop = false;
+        enableWarp = false;
+        enableZed = false;
+        enableCava = false;
+        postHook = "${pkgs.writeShellScript "caelestia-theme-reload" ''
+          ${pkgs.hyprland}/bin/hyprctl reload
+          for socket in "$XDG_RUNTIME_DIR"/kitty-caelestia-*; do
+            [ -S "$socket" ] || continue
+            ${pkgs.kitty}/bin/kitty @ --to "unix:$socket" set-colors --all --configured \
+              "$HOME/.local/state/caelestia/theme/kitty.conf" || true
+          done
+        ''}";
+      };
+    }
+  );
+  niriOnly = pkgs.writeShellScript "in-niri-session" ''
+    case "''${XDG_CURRENT_DESKTOP:-}" in
+      niri|niri:*) exit 0 ;;
+      *) exit 1 ;;
+    esac
+  '';
+in
+{
+  programs.hyprland = {
+    enable = true;
+    package = hyprland;
+    portalPackage = pkgs.xdg-desktop-portal-hyprland;
+    withUWSM = false; # Upstream execs.lua owns shell/clipboard lifecycle.
+  };
+  # Niri remains the default. Hyprland is selectable in Dank Greeter.
+  services.displayManager.defaultSession = lib.mkForce "niri";
+  services.gnome.gnome-keyring.enable = true;
+  security.pam.services.caelestia = { };
+  programs.dconf.enable = true;
+  programs.ydotool.enable = true;
+  services.power-profiles-daemon.enable = true;
+  hardware.i2c.enable = true;
+  services.udev.packages = [ pkgs.brightnessctl ];
+  users.users.w47nut.extraGroups = [
+    "ydotool"
+    "i2c"
+  ];
+
+  environment.systemPackages = with pkgs; [
+    shell
+    cli
+    polkit_gnome
+    gnome-keyring
+    gammastep
+    trash-cli
+    bluez
+    cliphist
+    wl-clipboard
+    libnotify
+    pwvucontrol
+    mpv
+    hyprpicker
+    fuzzel
+    jq
+    xdg-user-dirs
+    adw-gtk3
+    qt6Packages.qt6ct
+  ];
+  fonts.packages = with pkgs; [
+    rubik
+    material-symbols
+    nerd-fonts.caskaydia-cove
+  ];
+
+  xdg.portal = {
+    extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
+    config.Hyprland = {
+      default = [
+        "hyprland"
+        "gtk"
+      ];
+      "org.freedesktop.impl.portal.FileChooser" = [ "gtk" ];
+    };
+  };
+
+  # DMS is a Niri service, not a generic graphical-session service. The
+  # greeter is a separate user/process and is deliberately left untouched.
+  systemd.user.services.dms = {
+    wantedBy = lib.mkForce [ "niri.service" ];
+    partOf = lib.mkForce [ "niri.service" ];
+    serviceConfig.ExecCondition = "${niriOnly}";
+  };
+  systemd.user.services.xana-wallust-sync = {
+    wants = lib.mkForce [ ];
+    partOf = [ "niri.service" ];
+    serviceConfig.ExecCondition = "${niriOnly}";
+  };
+  systemd.user.timers.xana-wallust-sync = {
+    wantedBy = lib.mkForce [ "niri.service" ];
+    partOf = [ "niri.service" ];
+  };
+
+  # Keep directories writable for the CLI's atomic theme writes. Never link
+  # all of ~/.config/hypr or its scheme directory into the Nix store.
+  systemd.user.tmpfiles.users.w47nut.rules = [
+    "d %h/.config/hypr 0700 - - -"
+    "d %h/.config/hypr/scheme 0700 - - -"
+    "L+ %h/.config/hypr/hyprland.lua - - - - ${dots}/hyprland.lua"
+    "L+ %h/.config/hypr/variables.lua - - - - ${dots}/variables.lua"
+    "L+ %h/.config/hypr/utils - - - - ${dots}/utils"
+    "L+ %h/.config/hypr/hyprland - - - - ${dots}/hyprland"
+    "L+ %h/.config/hypr/scheme/default.lua - - - - ${dots}/scheme/default.lua"
+    "C %h/.config/hypr/scheme/current.lua 0600 - - - ${dots}/scheme/default.lua"
+    "d %h/.config/caelestia 0700 - - -"
+    "L+ %h/.config/caelestia/hypr-vars.lua - - - - ${./hypr-vars.lua}"
+    "L+ %h/.config/caelestia/hypr-user.lua - - - - ${./hypr-user.lua}"
+    "C %h/.config/caelestia/shell.json 0600 - - - ${shellConfig}"
+    "L+ %h/.config/caelestia/cli.json - - - - ${cliConfig}"
+    "L+ %h/.config/caelestia/kitty.conf - - - - ${./kitty.conf}"
+    "d %h/.config/caelestia/templates 0700 - - -"
+    "L+ %h/.config/caelestia/templates/kitty.conf - - - - ${./kitty-theme.conf}"
+    "L+ %h/.config/caelestia/templates/fuzzel.ini - - - - ${./fuzzel-theme.ini}"
+  ];
+
+  # Expose reproducible artifacts for isolated builds and config validation.
+  system.build.caelestia-shell = shell;
+  system.build.caelestia-cli = cli;
+  system.build.caelestia-cli-config = cliConfig;
+  system.build.caelestia-dotfiles = dots;
+}
