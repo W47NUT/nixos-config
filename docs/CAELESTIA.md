@@ -76,7 +76,7 @@ Essential keys:
 | Super (press/release) | Caelestia launcher |
 | Super+/ | Searchable keyboard shortcut reference; press again to close |
 | Super+Return / Super+T | Kitty, with session-specific dynamic colors |
-| Super+W | Brave |
+| Super+W | Zen Browser |
 | Super+E | Thunar |
 | Super+Left / Right | Focus horizontal windows/columns |
 | Super+[ / ] | Cycle native column widths |
@@ -202,8 +202,8 @@ system build is not claimed. Nothing was deployed or activated.
   Hyprland, Kitty and these menus follow the wallpaper palette without competing
   with the working fallback. Existing personal GTK application styling is kept.
 - Qt uses qt6ct/Fusion as a NixOS-compatible substitute; Arch QtEngine/Darkly and
-  privileged Brave/Papirus-policy recoloring are not enabled. Brave remains the
-  default browser, without writing browser policies under `/etc`.
+  privileged Brave/Papirus-policy recoloring are not enabled. Zen Browser (beta)
+  is the Dell default; Brave stays installed with its user data intact. Browser policies under `/etc` remain disabled.
 
 Night light uses Gammastep with a static approximate Seminole, FL position (the
 owner's current location), avoiding dependence on location-provider availability.
@@ -257,8 +257,40 @@ Keep a recovery TTY available before testing lock/suspend:
   test numeric bindings, window moves, plugging/unplugging and scaling.
 - Test PipeWire volume/media, NetworkManager, Bluetooth, brightness, DDC and power
   profile controls. External-monitor DDC requires hardware support.
-- Test Brave screen sharing/file chooser through Hyprland portals and confirm
+- Test Zen screen sharing/file chooser through Hyprland portals and confirm
   Niri's existing GNOME portal still works after switching back.
 
 Automated headless checks cannot certify these hardware/session behaviors.
 See `RECOVERY.md` for generation rollback and TTY recovery.
+
+### Dell Zen Browser migration
+
+Zen is installed only on `xana-dell` from `zen-browser-flake`'s default/beta
+package. The pinned package defines `zen-beta.desktop`. Both `BROWSER` and
+`DEFAULT_BROWSER` are `zen-beta` on the Dell; the Lenovo keeps Brave. Caelestia's
+Super+W and Niri's Super+Alt+B launch Zen on the Dell. The shared Niri config is
+rendered using each host's browser setting; all other bindings are unchanged.
+Brave stays installed, and its profiles and user data are untouched.
+
+Nix syntax checks, lockfile scope checks, and full Dell system derivation
+evaluation passed on the VPS. Targeted evaluation confirmed the Dell MIME
+defaults and the Lenovo's Brave defaults with no Zen package installed.
+
+After rebuilding the Dell and logging into a fresh session, check:
+
+```sh
+printf '%s\n' "$BROWSER" "$DEFAULT_BROWSER"
+command -v zen-beta
+ls /run/current-system/sw/share/applications/zen-beta.desktop
+xdg-mime query default x-scheme-handler/http
+xdg-mime query default x-scheme-handler/https
+xdg-mime query default text/html
+xdg-mime query default application/xhtml+xml
+xdg-open https://example.com
+```
+
+The MIME queries should return `zen-beta.desktop`. Existing per-user
+`~/.config/mimeapps.list` or desktop-specific MIME settings can override the
+system defaults; check those if a query still returns Brave. Test both browser
+shortcuts, HTML file opening, portals/screen sharing, and that Brave still opens
+its existing profile. No Dell activation or graphical testing was done on the VPS.

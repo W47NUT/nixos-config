@@ -4,6 +4,7 @@
 
 {
   pkgs,
+  config,
   inputs,
   lib,
   self,
@@ -248,7 +249,15 @@
     "L+ %h/.config/waybar - - - - ${self + "/dotfiles/waybar"}"
     "d %h/.config/niri 0700 - - -"
     "d %h/.config/niri/dms 0700 - - -"
-    "L+ %h/.config/niri/config.kdl - - - - ${self + "/dotfiles/niri/config.kdl"}"
+    # Render only the browser command from the host default; keep all bindings.
+    "L+ %h/.config/niri/config.kdl - - - - ${
+      pkgs.writeText "xana-niri-config.kdl" (
+        builtins.replaceStrings
+          [ ''spawn "brave"'' ]
+          [ ''spawn "${config.environment.sessionVariables.BROWSER}"'' ]
+          (builtins.readFile (self + "/dotfiles/niri/config.kdl"))
+      )
+    }"
     "L+ %h/.config/starship.toml - - - - ${self + "/dotfiles/starship.toml"}"
     "L+ %h/.config/btop - - - - ${self + "/dotfiles/btop"}"
     "d %h/.config/kitty 0700 - - -"

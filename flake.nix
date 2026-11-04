@@ -25,6 +25,11 @@
       flake = false;
     };
 
+    zen-browser = {
+      url = "github:0xc000022070/zen-browser-flake";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
+
     flake-parts.url = "github:hercules-ci/flake-parts";
 
     atomic-vim = {

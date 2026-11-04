@@ -2,7 +2,7 @@
 require("shortcut-descriptions")
 return {
     terminal = "kitty --config ~/.config/caelestia/kitty.conf",
-    browser = "brave",
+    browser = "zen-beta",
     editor = "kitty --config ~/.config/caelestia/kitty.conf -e nvim",
     fileExplorer = "thunar",
     audioSettings = "pwvucontrol",
