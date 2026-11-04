@@ -1,4 +1,4 @@
-{ ... }:
+{ pkgs, ... }:
 
 {
   imports = [
@@ -8,6 +8,11 @@
   ];
 
   networking.hostName = "xana-dell";
+
+  environment.systemPackages = [
+    pkgs.codex
+    pkgs.ripgrep
+  ];
 
   services.tailscale.enable = true;
 
