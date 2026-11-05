@@ -15,7 +15,6 @@
   networking.hostName = "xana-dell";
 
   environment.systemPackages = [
-    pkgs.codex
     pkgs.ripgrep
     inputs.zen-browser.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
