@@ -1,7 +1,7 @@
 -- Loaded after the complete pinned upstream Caelestia Lua configuration.
 hl.bind("SUPER + slash", hl.dsp.exec_cmd("caelestia-shortcuts"))
 -- Share one collection between the shell picker and CLI random-wallpaper actions.
-hl.env("CAELESTIA_WALLPAPERS_DIR", os.getenv("HOME") .. "/.local/share/wallpapers/xana")
+hl.env("CAELESTIA_WALLPAPERS_DIR", os.getenv("HOME") .. "/.local/share/wallpapers/community")
 hl.config({
     general = { layout = "scrolling" },
     scrolling = {

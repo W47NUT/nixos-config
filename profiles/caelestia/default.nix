@@ -110,7 +110,7 @@ let
         ];
         explorer = [ "thunar" ];
       };
-      paths.wallpaperDir = "/home/w47nut/.local/share/wallpapers/xana";
+      paths.wallpaperDir = "/home/w47nut/.local/share/wallpapers/community";
       lock = {
         enableFprint = false;
         enableHowdy = false;
@@ -278,4 +278,28 @@ in
   system.build.caelestia-cli = cli;
   system.build.caelestia-cli-config = cliConfig;
   system.build.caelestia-dotfiles = dots;
+
+  systemd.user.services.caelestia-wallpaper-rotate = {
+    description = "Rotate Caelestia wallpaper";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecCondition = "${pkgs.writeShellScript "check-caelestia-session" ''
+        case "''${XDG_CURRENT_DESKTOP:-}" in
+          Hyprland|Hyprland:*) ;;
+          *) exit 1 ;;
+        esac
+        ${hyprland}/bin/hyprctl monitors >/dev/null 2>&1
+      ''}";
+      ExecStart = "${cli}/bin/caelestia wallpaper -r /home/w47nut/.local/share/wallpapers/community";
+    };
+  };
+
+  systemd.user.timers.caelestia-wallpaper-rotate = {
+    description = "Change Caelestia wallpaper every hour";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "hourly";
+      Persistent = false;
+    };
+  };
 }
