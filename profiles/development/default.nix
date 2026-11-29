@@ -43,6 +43,7 @@
       nh
       starship
       jj
+      ripgrep
     ];
   };
   users.users.w47nut = {
@@ -50,8 +51,6 @@
     extraGroups = [ "docker" ];
     packages = with pkgs; [
       fastfetch
-      git
-      gh
       sshx
     ];
   };
@@ -73,12 +72,21 @@
       syntaxHighlighting.enable = true;
       histSize = 10000;
       promptInit = "";
+      # NixOS owns completion and Starship initialization; do not source a
+      # second managed .zshrc or replace the owner's existing startup files.
+      interactiveShellInit = ''
+        setopt autocd extendedglob notify
+        bindkey -v
+        export LS_COLORS="$(${pkgs.vivid}/bin/vivid generate molokai)"
+      '';
+      shellAliases.ls = "lsd";
     };
   };
   systemd.user.tmpfiles.users.w47nut.rules = [
     "L+ %h/.config/starship.toml - - - - ${self + "/dotfiles/starship.toml"}"
-    "L+ %h/.config/btop - - - - ${self + "/dotfiles/btop"}"
-    "L+ %h/.config/.zshrc - - - - ${self + "/dotfiles/.zshrc"}"
+    "d %h/.config/btop 0700 - - -"
+    "C %h/.config/btop/btop.conf 0600 - - - ${self + "/dotfiles/btop/btop.conf"}"
+    "L+ %h/.config/btop/themes - - - - ${self + "/dotfiles/btop/themes"}"
     "L+ %h/.gitconfig - - - - ${self + "/dotfiles/.gitconfig"}"
   ];
 }

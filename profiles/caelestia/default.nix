@@ -3,11 +3,24 @@
   pkgs,
   lib,
   inputs,
+  config,
   ...
 }:
 let
+  inherit (config.users.users.w47nut) home;
+  wallpaperDir = "${home}/.local/share/wallpapers/community";
   inherit (pkgs.stdenv.hostPlatform) system;
   inherit (pkgs) hyprland; # 26.05 already includes Lua and native scrolling.
+  directHyprlandSession =
+    pkgs.runCommand "hyprland-direct-session"
+      {
+        passthru.providedSessions = [ "hyprland" ];
+      }
+      ''
+        mkdir -p "$out/share/wayland-sessions"
+        cp ${config.programs.hyprland.package}/share/wayland-sessions/hyprland.desktop \
+          "$out/share/wayland-sessions/hyprland.desktop"
+      '';
   fuzzelForCaelestia = pkgs.writeShellScript "caelestia-fuzzel" ''
     theme="$HOME/.local/state/caelestia/theme/fuzzel.ini"
     if [ -r "$theme" ]; then
@@ -106,11 +119,11 @@ let
         terminal = [
           "kitty"
           "--config"
-          "/home/w47nut/.config/caelestia/kitty.conf"
+          "${home}/.config/caelestia/kitty.conf"
         ];
         explorer = [ "thunar" ];
       };
-      paths.wallpaperDir = "/home/w47nut/.local/share/wallpapers/community";
+      paths.wallpaperDir = wallpaperDir;
       lock = {
         enableFprint = false;
         enableHowdy = false;
@@ -127,7 +140,7 @@ let
         sysmon.btop.command = [
           "kitty"
           "--config"
-          "/home/w47nut/.config/caelestia/kitty.conf"
+          "${home}/.config/caelestia/kitty.conf"
           "--class"
           "btop"
           "--title"
@@ -179,6 +192,12 @@ in
     ydotool.enable = true;
   };
   services = {
+    # The package also ships hyprland-uwsm.desktop when withUWSM is false.
+    # NixOS exports every desktop file in sessionPackages, and DMS Greeter
+    # offers that unusable entry. Export only our two supported launch modes.
+    displayManager.sessionPackages = lib.mkForce (
+      [ directHyprlandSession ] ++ lib.optional config.programs.niri.enable config.programs.niri.package
+    );
     gnome.gnome-keyring.enable = true;
     power-profiles-daemon.enable = true;
   };
@@ -240,6 +259,13 @@ in
   # Keep managed theme directories writable for the CLI's atomic writes.
   systemd.user = {
     tmpfiles.users.w47nut.rules = [
+      "d %h/.local/share/wallpapers/community 0755 - - -"
+    ]
+    ++ map (
+      name:
+      "C %h/.local/share/wallpapers/community/${name} 0644 - - - ${../../assets/wallpapers/xana}/${name}"
+    ) (builtins.attrNames (builtins.readDir ../../assets/wallpapers/xana))
+    ++ [
       "d %h/.config/hypr 0700 - - -"
       "d %h/.config/hypr/scheme 0700 - - -"
       "L+ %h/.config/hypr/hyprland.lua - - - - ${dots}/hyprland.lua"
@@ -270,7 +296,7 @@ in
           esac
           ${hyprland}/bin/hyprctl monitors >/dev/null 2>&1
         ''}";
-        ExecStart = "${cli}/bin/caelestia wallpaper -r /home/w47nut/.local/share/wallpapers/community";
+        ExecStart = "${cli}/bin/caelestia wallpaper -r ${lib.escapeShellArg wallpaperDir}";
       };
     };
     timers.caelestia-wallpaper-rotate = {

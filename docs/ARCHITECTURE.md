@@ -1,100 +1,76 @@
 # Repository architecture
 
-The intended computers are the active `xana-dell` laptop and planned `aorus`
-desktop. The exported `xana` Lenovo target is retired but temporarily retained;
-its removal must be coordinated with tests and AORUS implementation. There is no
-active server, VPS or WSL system. Consolidation into production `main` is pending.
+`hosts/default.nix` explicitly exports exactly `xana-dell` and `aorus`. For two
+known x86_64 workstations, explicit composition is easier to review than directory
+discovery and unused custom flake outputs. Flake-parts remains; no Home Manager or
+new deployment framework is introduced. The supported flake system is x86_64-linux.
 
-## Composition and ownership
+| Location | Responsibility |
+| --- | --- |
+| `flake.nix`, `flake.lock` | Pinned inputs, package/dev-shell/check outputs |
+| `hosts/x86_64-linux/xana-dell/` | Original hardware, storage, boot, stateVersion, monitor block, Niri default |
+| `hosts/x86_64-linux/aorus/default.nix` | Direct software and captured-hardware imports |
+| `hosts/x86_64-linux/aorus/hardware-configuration.nix` | Unmodified installer capture: actual ext4 root/EFI UUIDs, storage modules, Intel KVM/microcode, no swap |
+| `hosts/x86_64-linux/aorus/configuration.nix` | Desktop composition, firmware, boot policy and new-install stateVersion |
+| `profiles/workstation/` | Base + development + common desktop + Niri/DMS |
+| `profiles/base/` | Account, locale, Nix, NetworkManager, SSH, Tailscale, audit |
+| `profiles/development/` | Docker, editor, shell, tools and maintenance commands |
+| `profiles/desktop/` | Audio, Bluetooth, applications, fonts, portals, Ranger and optional Zen |
+| `profiles/caelestia/` | Hyprland/Caelestia shell, Lua, shortcuts, themes and rotation |
+| `profiles/nvidia/` | Kernel-matched NVIDIA driver, modesetting and 64/32-bit acceleration |
+| `profiles/gaming/` | Steam/Proton GE, Lutris, XIVLauncher, GameMode, MangoHud, Winetricks |
+| `packages/bitwarden-desktop/` | Hash-pinned official OSS release with its matching Electron runtime |
+| `packages/default/`, `packages/vuln/` | Explicit rebuild wrapper and vulnerability inspection |
+| `dotfiles/`, `assets/` | Maintained application customization and shared Xana visual assets |
+| `tests/` | Host/security assertions, build-only AORUS fixture, comparison and desktop integration |
 
-The existing flake-parts and directory discovery in `hosts/default.nix` remain.
-`modules/` contains flake-parts extensions, not ordinary NixOS profiles. No Home
-Manager or deployment framework is introduced.
+Both hosts import the same Caelestia and Zen profiles. Dell retains its original
+hardware file and stateVersion; AORUS receives neither Dell storage nor monitor
+IDs. AORUS has no PRIME setup because the 12900KF has no integrated GPU. No monitor
+connector, filesystem UUID, root partition or swap/resume device is guessed.
+AORUS stateVersion 26.05 is chosen for a new installation using the pinned release.
 
-```text
-hosts/x86_64-linux/xana-dell/default.nix
-  hardware-configuration.nix       Dell storage, devices and firmware
-  niri-outputs.kdl                 Existing Dell output declaration
-  profiles/workstation             Shared composition
-    profiles/base                  Account, locale, Nix, network, SSH/Tailscale, audit
-    profiles/development           Shell, editor/tooling, Docker, maintenance aliases
-    profiles/desktop               Audio, Bluetooth, applications, portals, customization
-      fonts.nix                    Existing fonts and fontconfig policy
-    profiles/desktop/niri          Niri, Dank Greeter, DMS and Wallust lifecycle
-      dms/                         Existing battery patch and visual settings
-  profiles/caelestia                Optional Hyprland/Caelestia capability
-  profiles/desktop/zen.nix          Optional Zen package and browser policy
-```
+The shared Caelestia profile explicitly exports only the native `hyprland.desktop`
+and optional `niri.desktop` session entries. The pinned Hyprland package also ships
+`hyprland-uwsm.desktop`, even with NixOS UWSM disabled; exporting the whole package
+made that unsupported launch path selectable in DMS Greeter. A small session-only
+derivation copies the native desktop entry without changing compositor binaries.
+These are the two supported sessions for these two machines; adding another
+compositor would require updating this explicit session list. See
+[AORUS_LOGIN_FIX.md](AORUS_LOGIN_FIX.md) for live evidence and deployment.
 
-Hosts own hostname, hardware, boot settings, `stateVersion`, monitor data and
-default session. Dell still selects Niri, with Hyprland available in Dank Greeter.
-Its hardware file, including NPU settings and filesystem UUIDs, is unchanged.
-The existing Dell-only Ripgrep declaration remains host-local in this stage.
+The real AORUS target directly imports the installer-generated hardware captured
+on 2026-11-29. Its ext4 root and vfat `/boot` use the actual UUIDs; there is no
+encryption or swap. The temporary missing-hardware assertion is removed. The preflight fixture
+imports the same software composition with a temporary-memory root and disabled
+bootloader, solely to build its closure. It is not a third exported host and must
+never be installed. Installation validation builds the real AORUS target.
 
-`profiles/workstation` assembles the baseline, leaving optional capabilities to
-hosts. AORUS will compose it with Caelestia, Zen and future `profiles/nvidia` and
-`profiles/gaming` modules. Those GPU/gaming modules and the AORUS host are not yet
-implemented. Neither laptop hardware nor a forced Niri default is inherited.
+Niri's shared KDL template receives Dell's unchanged output block; AORUS initially
+uses automatic display configuration. XWayland Satellite supplies X11 applications
+without forcing DISPLAY=:0. DMS/Wallust are scoped to Niri; Caelestia starts through
+Hyprland's upstream hook. Wallpaper rotation and shell selection share the
+writable `community` collection, seeded non-destructively with bundled wallpapers.
 
-`profiles/xana` is a compatibility import for the retained retired Lenovo. Its
-monitor declaration was moved without retuning it. Xana styling, icons,
-wallpapers and service names remain shared personal customization.
+Store-backed configuration is immutable. Generated themes, btop settings/logs,
+DMS settings and Caelestia state need writable home directories. `C` tmpfiles rules
+seed absent files; they preserve existing user choices. `L+` rules own named links;
+move conflicting personal files aside before deployment rather than discarding them.
+Kitty control uses private runtime sockets for each session, with socket-only access.
 
-## Rendered configuration and state
+Dedicated AI capabilities are absent from shared/AORUS configuration, and CUDA is
+not globally enabled. Docker and ordinary NVIDIA driver libraries remain available.
+The Dell's independently managed Creature Lab/Ollama installation is not imported,
+removed or reconfigured. Package/service assertions guard AORUS's intended boundary.
 
-`dotfiles/niri/config.kdl` is now a template: `@HOST_OUTPUTS@` is filled from the
-host's `workstation.niri.outputConfig`; its browser follows the browser policy.
-For example, Dell supplies its unchanged `eDP-1` block while shared keyboard
-shortcuts stay in the template. Do not install the raw template as a standalone
-Niri config. Generated text is available through
-`config.system.build.workstation-niri-config.text` without building it.
+The former host and compatibility import are removed. Unused Waybar layouts and
+copied Ranger reference implementations are removed; Ranger retains its hidden filter, Kitty previews and Dracula theme, with maintained
+package-supplied bindings, commands and preview paths. Optional
+applications are retained where their removal would need a separate usage decision.
 
-Niri owns DMS integration. When Hyprland is enabled, DMS and Wallust retain the
-existing Niri-only conditions and service relationships. The Niri-only Lenovo
-preserves its original behavior. Caelestia still starts through its Hyprland
-hook; no second shell service is added.
-
-Caelestia Lua, keybindings, templates, rotation and writable state ownership are
-unchanged. The manually populated `community` wallpaper directory is not
-provisioned here. Kitty control, Zsh ownership and graphics/toolkit environment
-workarounds are deliberately unchanged.
-
-Cross-scope package declarations are retained where they expose a program through
-both system and user profiles: removing one can change its path. This structural
-stage preserves package inventories and priorities rather than removing software.
-Repeated service attribute prefixes are grouped, and the redundant Dell Tailscale
-enable declaration is removed; shared base configuration still enables Tailscale.
-
-## Dependencies and external state
-
-`flake.lock`, Caelestia's Qt/Quickshell graph and AtomicVim language choices are
-preserved. Docker remains enabled with the same account group membership. No
-daemon data, containers, volumes or personal configuration are migrated.
-
-Codex stays manually installed through OpenAI's official installer. No shared AI
-service, AORUS inference framework, Hermes service or global CUDA setting is
-added. The Dell's external Creature Lab/Ollama environment is outside this scope.
-
-The Bitwarden/Electron exception is unchanged. Full system-derivation evaluation
-is still limited by fontconfig reading a `fetchurl` output during evaluation.
-Moving that code does not resolve either issue.
-
-## Validation without deployment
-
-The comparison helper archives an explicit local baseline and copies working
-sources into temporary directories, including new profile/test/document and host
-output files while excluding ignored files and the existing backup. This allows
-evaluation without staging: ordinary Git flake references omit untracked files.
-
-```sh
-python3 -B tests/compare-workstation.py --baseline dace9e4 --host xana-dell
-```
-
-It uses offline evaluation with lockfile writes and import-from-derivation builds
-disabled. It compares selected options, duplicate-preserving package inventories
-and priorities, editor-provider order and rendered Niri text. Store hashes and
-unordered inventories are normalized. It does not certify identical complete
-derivations, all package collision outcomes or live desktop behavior. New modules
-must be included in the reviewed Git change before ordinary flake deployment.
-
-See [CONSOLIDATION_STAGE2.md](CONSOLIDATION_STAGE2.md) for results and next steps.
+`main` is the authoritative shared source. AORUS runs its installed hardware and
+native-session fix; its installation snapshot is not yet a Git checkout. Moving
+to an editable clone and transferring manually downloaded wallpapers are separate
+source/asset operations, documented in [SYNCHRONIZATION.md](SYNCHRONIZATION.md).
+Neither operation activates a generation. Generated desktop state and per-machine
+monitor settings remain outside bulk synchronization.

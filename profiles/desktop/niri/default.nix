@@ -40,6 +40,7 @@ in
   };
   config = lib.mkMerge [
     {
+      environment.systemPackages = [ pkgs.xwayland-satellite ];
       programs = {
         niri.enable = true;
         dms-greeter = {
@@ -96,7 +97,10 @@ in
                   wallust run "$wallpaper" --saturation 45
                   printf '%s\n' "$wallpaper" > "$last_file"
 
-                  kitty @ --to unix:/tmp/kitty-xana set-colors --all --configured "$HOME/.config/kitty/xana-wallust.conf" || true
+                  for socket in "$XDG_RUNTIME_DIR"/kitty-xana-*; do
+                    [ -S "$socket" ] || continue
+                    kitty @ --to "unix:$socket" set-colors --all --configured "$HOME/.config/kitty/xana-wallust.conf" || true
+                  done
                 '';
               in
               "${script}";
@@ -115,7 +119,7 @@ in
         };
       };
     }
-    # Preserve the old Niri-only host behavior while isolating DMS on dual-session hosts.
+    # Isolate DMS on hosts offering both desktop sessions.
     (lib.mkIf config.programs.hyprland.enable {
       # DMS is a Niri service, not a generic graphical-session service. The
       # greeter is a separate user/process and is deliberately left untouched.

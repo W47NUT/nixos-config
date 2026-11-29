@@ -4,7 +4,10 @@
 
 { pkgs, self, ... }:
 {
-  imports = [ ./fonts.nix ];
+  imports = [
+    ./fonts.nix
+    ./ranger.nix
+  ];
   services = {
     xserver = {
       enable = true;
@@ -33,7 +36,6 @@
     bluetooth = {
       enable = true;
       powerOnBoot = true;
-      settings.General.ControllerMode = "bredr";
     };
   };
   security.rtkit.enable = true;
@@ -49,11 +51,6 @@
       NIXOS_OZONE_WL = "1";
       NIXOS_XDG_OPEN_USE_PORTAL = "1";
 
-      # wlroots: https://github.com/swaywm/wlroots/blob/master/docs/env_vars.md
-      WLR_NO_HARDWARE_CURSORS = "1";
-      WLR_RENDERER = "vulkan";
-      WLR_DRM_NO_ATOMIC = "1";
-
       # QT
       QT_QPA_PLATFORM = "wayland";
       QT_AUTO_SCREEN_SCALE_FACTOR = "1";
@@ -61,9 +58,6 @@
 
       # GTK
       GTK_USE_PORTAL = "1";
-
-      # SDL
-      SDL_VIDEODRIVER = "wayland";
 
       # Clutter
       CLUTTER_BACKEND = "wayland";
@@ -79,7 +73,7 @@
   };
   users.users.w47nut = {
     packages = with pkgs; [
-      bitwarden-desktop
+      (callPackage ../../packages/bitwarden-desktop { })
       vesktop
       signal-desktop
       telegram-desktop
@@ -104,8 +98,6 @@
       wl-clipboard
       cliphist
       protonmail-desktop
-      starship
-      wallust
 
       # pick which you like most
       bluez
@@ -131,11 +123,8 @@
     sounds.enable = true;
     terminal-exec.enable = true;
   };
-  # Preserve the inherited Bitwarden dependency exception; remediation is separate.
-  nixpkgs.config.permittedInsecurePackages = [ "electron-39.8.10" ];
   systemd.user.tmpfiles.users.w47nut.rules = [
     "L+ %h/.local/share/fonts       - - - - /run/current-system/sw/share/X11/fonts"
-    "L+ %h/.config/waybar - - - - ${self + "/dotfiles/waybar"}"
     "d %h/.config/kitty 0700 - - -"
     "L+ %h/.config/kitty/kitty.conf - - - - ${self + "/dotfiles/kitty/kitty.conf"}"
     "f %h/.config/kitty/xana-wallust.conf 0600 - - -"

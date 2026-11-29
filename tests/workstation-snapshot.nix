@@ -86,7 +86,7 @@ in
   };
   tmpfiles = c.systemd.user.tmpfiles.users.w47nut.rules;
   unfree = c.nixpkgs.config.allowUnfree;
-  insecureExceptions = c.nixpkgs.config.permittedInsecurePackages;
+  insecureExceptions = c.nixpkgs.config.permittedInsecurePackages or [ ];
   programs = {
     inherit (c.programs.zsh)
       enable

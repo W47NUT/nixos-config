@@ -5,16 +5,15 @@
 This repository manages two intended computers:
 
 - `xana-dell`: the active Dell NixOS laptop.
-- `aorus`: the AORUS gaming and development desktop, pending NixOS installation.
+- `aorus`: the installed AORUS gaming/development desktop and primary workstation.
 
-There is no active VPS, dedicated server, WSL host or other machine. The retired
-Lenovo `xana` target remains temporarily until its dependent tests can be migrated
-coherently. "Xana" also names shared styling and functionality; preserve that
-identity independently of the retired host.
+These are the only host targets. "Xana" also names shared styling and
+functionality; preserve that identity independently of historical machines.
 
-`main` is the intended authoritative production branch. Consolidation into it is
-pending; do not assume it contains the latest working desktop. Use short-lived
-implementation branches and preserve existing history.
+`main` is the authoritative production branch for both hosts. Use short-lived
+implementation branches, fast-forward synchronization and normal pushes; preserve
+existing history, branches, stash and local recovery backups. Repository updates
+do not authorize system activation.
 
 ## Collaborate and teach
 
@@ -75,11 +74,10 @@ that mirrors implementation. Perform a separate review against requirements and
 unintended effects. Do not claim evaluation proves a successful build, or a build
 proves activation, authentication, gaming or suspend.
 
-Migrate tests away from the retired host together with its eventual removal.
 Verify the intended host inventory, session isolation and AORUS AI exclusions.
 During audit-only work do not edit files, update dependencies, rebuild systems or
-run mutating formatters. `nix fmt` currently also runs `statix fix` and
-`deadnix -e`; use the tools' explicit check modes for read-only validation.
+run mutating formatters. `nix fmt` runs only nixfmt; use `nixfmt --check`,
+`statix check` and `deadnix --fail` for read-only validation.
 For evaluation-only work disable import-from-derivation builds and lockfile
 writes; do not run build-producing integration scripts.
 

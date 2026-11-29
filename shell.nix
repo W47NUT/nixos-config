@@ -31,6 +31,10 @@ mkShellNoCC {
     nix-tree
     nix-index
     vulnix
-    disko
+    nixfmt
+    statix
+    deadnix
+    python3
+    lua
   ];
 }

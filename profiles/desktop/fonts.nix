@@ -71,14 +71,9 @@
               </fontconfig>
             ''
           ]
-          (
-            builtins.readFile (
-              pkgs.fetchurl {
-                url = "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v3.2.1/10-nerd-font-symbols.conf";
-                hash = "sha256-ZgHkMcXEPYDfzjdRR7KX3ws2u01GWUj48heMHaiaznY=";
-              }
-            )
-          );
+          # Vendored unmodified from Nerd Fonts v3.2.1; original SHA-256:
+          # ZgHkMcXEPYDfzjdRR7KX3ws2u01GWUj48heMHaiaznY=
+          (builtins.readFile ./10-nerd-font-symbols.conf);
     };
   };
 }

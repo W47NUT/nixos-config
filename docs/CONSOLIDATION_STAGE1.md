@@ -1,5 +1,8 @@
 # Stage 1 consolidation record
 
+Historical record: this describes the accepted stage at its checkpoint. For the
+current implementation and validation, see [IMPLEMENTATION.md](IMPLEMENTATION.md).
+
 ## Preserved starting point
 
 Captured 2026-11-29 at 06:41 UTC, before repository edits. Local and live GitHub

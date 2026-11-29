@@ -1,138 +1,82 @@
-# Xana NixOS Configuration
+# Xana NixOS configuration
 
-Personal NixOS flake for the Dell laptop and planned AORUS workstation.
+NixOS gaming and development workstations, with exactly two exported hosts:
 
-## Systems
-
-| Host | Machine | Status |
+| Host | Status | Default desktop |
 | --- | --- | --- |
-| `xana-dell` | Dell Pro 14 Plus | Active NixOS laptop |
-| `aorus` | AORUS desktop | Planned NixOS gaming/development workstation; no host target yet |
+| `xana-dell` | Existing Dell laptop | Niri + DMS; Hyprland + Caelestia available |
+| `aorus` | Installed; primary desktop; graphical login fixed | Hyprland + Caelestia; Niri + DMS available |
 
-There is no active VPS, server or other computer. The retired Lenovo `xana`
-definition remains temporarily for compatibility with existing tests; it is not
-an active machine. Its removal and the AORUS implementation are deferred.
-Xana visual assets remain shared functionality and styling, independent of the
-retired machine. `profiles/xana` is now a temporary compatibility import for it.
+Both use Zen, shared wallpapers/customization, development tools, Docker,
+NetworkManager, SSH and Tailscale. AORUS additionally enables NVIDIA graphics and
+gaming. Codex is installed independently through OpenAI's official installer.
+Dedicated AI tooling is excluded from AORUS. The Dell's external Creature Lab and
+Ollama environment is outside repository management and remains untouched.
 
-## Repository layout
+Start with [repository and desktop synchronization](docs/SYNCHRONIZATION.md),
+[AORUS login fix](docs/AORUS_LOGIN_FIX.md),
+[AORUS installation](docs/AORUS_INSTALL.md),
+[architecture](docs/ARCHITECTURE.md), [implementation and validation](docs/IMPLEMENTATION.md),
+[desktop usage and acceptance](docs/CAELESTIA.md), and [recovery](docs/RECOVERY.md).
+Xana is the shared visual identity; it is not a third host.
 
-```text
-assets/                  Wallpapers, icons, and other visual assets
-dotfiles/                Niri, Kitty, Starship, and application configuration
-hosts/x86_64-linux/      Machine-specific NixOS configurations
-lib/                     Shared Nix helper functions
-modules/                 Flake-parts extensions (not ordinary host profiles)
-packages/                Locally packaged software
-profiles/workstation/    Shared workstation composition
-profiles/base/           Base system, account and networking
-profiles/development/    Shell, editor/tooling and Docker
-profiles/desktop/        Common desktop, Niri/DMS, fonts and optional Zen
-profiles/caelestia/      Optional Hyprland/Caelestia capability
-profiles/xana/           Retired-host compatibility import
-docs/RECOVERY.md         Rollback and rescue instructions
-flake.nix                Flake inputs and exported configurations
-flake.lock               Pinned dependency versions
-```
+## Build and deploy
 
-## Experimental Caelestia desktop
+Use an explicit host and preserve the lockfile. A build does not activate:
 
-The history on `feat/caelestia-hyprland` adds the complete Caelestia shell and
-upstream Hyprland Lua desktop on `xana-dell` only. Niri/DMS remains the default fallback and Dank
-Greeter remains installed. See [docs/CAELESTIA.md](docs/CAELESTIA.md) for build,
-first-login, keybinding, state ownership, and desktop acceptance checks.
-
-Stage 1 maintenance is on `maintenance/stage1-foundation`; it does not change
-desktop session selection. The baseline, scope and validation are recorded in
-[docs/CONSOLIDATION_STAGE1.md](docs/CONSOLIDATION_STAGE1.md).
-
-Stage 1 is checkpointed locally at `dace9e4`. Stage 2 extracts shared configuration
-without changing Dell desktop choices; its changes remain uncommitted for review.
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for module ownership and
-[docs/CONSOLIDATION_STAGE2.md](docs/CONSOLIDATION_STAGE2.md) for validation limits.
-
-## Dell rebuild commands
-
-Test the configuration without activating it:
-
-```zsh
+```sh
 cd /etc/nixos-config
-sudo nixos-rebuild build --flake .#xana-dell
+nix build --no-link --no-write-lock-file path:/etc/nixos-config#nixosConfigurations.xana-dell.config.system.build.toplevel
+nix build --no-link --no-write-lock-file path:/etc/nixos-config#nixosConfigurations.aorus.config.system.build.toplevel
 ```
 
-Apply it immediately:
+The preflight target is a **build-only test fixture, never an installation image**.
+The actual `aorus` system imports its captured hardware file directly.
+`path:` includes new files in an uncommitted working tree; a Git flake omits new
+files until they are tracked. Never install from an incomplete source copy.
 
-```zsh
-cd /etc/nixos-config
-sudo nixos-rebuild switch --flake .#xana-dell
+Deployment remains owner-operated and separately authorized. Before Dell's next
+deployment, follow the btop ownership migration in [RECOVERY.md](docs/RECOVERY.md).
+Once reviewed, the explicit activation command is:
+
+```sh
+sudo nixos-rebuild switch --flake path:/etc/nixos-config#xana-dell --no-write-lock-file
 ```
 
-Install it for the next boot without changing the current session:
+Aliases target `/etc/nixos-config` and the configured hostname: `rebuild` activates,
+`dry-build` reports required builds, `build-vm` builds a VM, and `repl` opens the
+configuration evaluator. Existing shells keep their old aliases until deployment;
+in particular, do not trust the currently deployed old `build-vm` alias.
+The optional default flake command takes explicit host and action:
+`nix run --no-write-lock-file . -- xana-dell build`.
 
-```zsh
-cd /etc/nixos-config
-sudo nixos-rebuild boot --flake .#xana-dell
+## Validation and history
+
+```sh
+nix flake check --no-build --no-write-lock-file --option allow-import-from-derivation false path:/etc/nixos-config
+python3 -B tests/verify-sessions.py
+python3 -B tests/test-shortcuts.py
+python3 -B tests/verify-caelestia.py
 ```
 
-These are owner-operated commands for a separately authorized build/deployment;
-Stage 1 does not execute them. The documented Bitwarden build blocker remains.
+`nix fmt` only formats Nix; it no longer applies semantic lint fixes. Check with
+`nixfmt --check`, `statix check`, `deadnix --fail`, and `git diff --check`.
+Real-target evaluation and builds use the captured AORUS hardware configuration.
+The optional preflight fixture remains a software-only check. Hardware, session
+switching, authentication, suspend and games require real-machine
+acceptance even after successful builds.
 
-The corrected shell aliases select `/etc/nixos-config` and the configured host:
+`main` is authoritative for exactly `xana-dell` and `aorus`. The completed cleanup,
+real AORUS hardware support and native-session login fix are consolidated without
+rewriting history. Stage 1 (`dace9e4`) and Stage 2 (`0f189fa`) remain historical
+checkpoints. Existing branches, stash and the ignored, untracked Dell recovery
+backup are retained. Use implementation branches and `git pull --ff-only`; do not
+activate a system merely to synchronize source.
 
-| Alias | Effect |
-| --- | --- |
-| `rebuild` | Build and activate this host with `sudo nixos-rebuild switch` |
-| `dry-build` | Report required builds with `nixos-rebuild dry-build`; no activation |
-| `build-vm` | Build a VM with `nixos-rebuild build-vm`; never activate the host or start the VM |
-| `repl` | Open this host in the `nh os repl` configuration REPL |
+AORUS's root-owned installation snapshot can be replaced with a user-owned clone
+while retaining the complete snapshot as a recovery backup. The exact commands,
+Dell wallpaper inventory/rsync, and manually managed asset boundaries are in
+[SYNCHRONIZATION.md](docs/SYNCHRONIZATION.md). Downloaded community wallpapers stay
+outside Git; both AORUS's picker and rotation use the writable `community` directory.
 
-These aliases take effect only after a future deployment and fresh shell. Use
-the explicit commands until then; the currently deployed `build-vm` alias still
-has the old unsafe meaning. A REPL is an interactive evaluator: for example,
-inspect `config.networking.hostName` before considering any build.
-
-The flake's default command also requires an explicit host and action:
-
-```zsh
-nix run --no-write-lock-file /etc/nixos-config -- xana-dell build
-```
-
-It accepts `build`, `build-vm`, `repl`, `switch`, `boot` or `test`. Without a host
-and action, the wrapper prints usage and exits without invoking `nh`.
-`switch`, `boot` and `test` require deployment
-authorization. AORUS cannot be selected until its host definition exists.
-
-## Health checks
-
-```zsh
-git status -sb
-systemctl --failed --no-legend
-systemctl --user --failed --no-legend
-```
-
-A finished checkpoint should have:
-
-- a clean Git working tree;
-- no failed system units;
-- no failed user units;
-- a successful `xana-dell` build.
-
-## Branch policy
-
-- `main` is the intended authoritative production branch, but currently predates
-  the Caelestia/Zen work. Consolidation into `main` is deferred until validation.
-- Experimental work belongs on a temporary feature branch.
-- A feature branch must build successfully before merging into `main`.
-- Stable milestones receive annotated Git tags.
-
-Codex CLI is installed manually through OpenAI's official installer. No AI
-services are added to shared profiles or AORUS; the Dell's existing external
-Creature Lab/Ollama environment is outside this maintenance scope.
-
-## Recovery
-
-See [`docs/RECOVERY.md`](docs/RECOVERY.md) before repairing a failed build, login screen, or boot configuration.
-
-## License
-
-This repository is distributed under the terms in [`LICENSE`](LICENSE).
+[License](LICENSE).

@@ -1,40 +1,11 @@
-# Caelestia + Hyprland on xana-dell
+# Caelestia + Hyprland desktops
 
 ## Scope and architecture
 
-The Caelestia feature history adds `profiles/caelestia`, imported only by
-`hosts/x86_64-linux/xana-dell`. Stage 2 extracts the former shared `profiles/xana`
-into `profiles/workstation` and its base/development/desktop modules; no Home
-Manager is introduced. The retired Lenovo `xana` definition remains temporarily for tests;
-AORUS is planned and has no host definition yet. The repository's flake-parts
-host discovery is unchanged. Niri remains the default session and Dank Greeter
-remains installed.
-No installer, pacman, `caelestia install`, or `caelestia update` is needed.
-
-The Dell host owns its unchanged Niri default. DMS/Wallust session isolation now
-lives in `profiles/desktop/niri`, while this profile owns Caelestia/Hyprland only.
-See [ARCHITECTURE.md](ARCHITECTURE.md) and
-[CONSOLIDATION_STAGE2.md](CONSOLIDATION_STAGE2.md) for the structural extraction.
-
-The official shell flake's `with-cli` package supplies the complete shell, QML
-plugin, Quickshell, fonts, helpers and CLI. Its upstream dependency graph is kept
-intact for Qt ABI compatibility. The CLI is taken from the shell's own locked
-input, not a second independently updated copy. Stable NixOS Hyprland 0.55.4
-already has the Lua API and native scrolling layout; no layout plugin is used.
-
-The complete upstream `hypr/` configuration is pinned by the non-flake
-`caelestia-dots` input and built with narrowly scoped NixOS adaptations:
-
-- Nix store paths for polkit and keyboard data, a static night-light location
-  instead of Arch's Geoclue demo agent, qt6ct instead of Arch QtEngine;
-- one Caelestia launch in the upstream compositor-start hook;
-- native monitor-relative workspace selectors rather than global +/- offsets;
-- vertical arrows reserved for workspace navigation;
-- local app/cursor/suspend choices through the upstream Lua override mechanism.
-
-All upstream rules, animations, decoration, groups, input, utilities, shell
-shortcuts and gestures remain loaded. Optional upstream browser/editor/Spotify
-extension installations are deliberately not applied to personal applications.
+Both active host definitions import the shared `profiles/caelestia` capability.
+Dell defaults to Niri/DMS; AORUS defaults to Hyprland/Caelestia, with Niri available.
+See [ARCHITECTURE.md](ARCHITECTURE.md) and [IMPLEMENTATION.md](IMPLEMENTATION.md)
+for current composition and validation. Earlier feature results below are historical.
 
 ## Before activation (performed by the owner, not by the implementation agent)
 
@@ -62,7 +33,7 @@ No laptop deployment or activation is performed by this repository change.
 
 ## First login and daily use
 
-Select **Hyprland** in Dank Greeter's session picker. Niri is still the default;
+Select **Hyprland** in Dank Greeter's session picker. Dell defaults to Niri; AORUS defaults to Hyprland;
 select **Niri** whenever you want the existing DMS environment. Use a full logout
 between them; concurrent graphical logins as the same Unix user are unsupported.
 
@@ -204,7 +175,7 @@ system build is not claimed. Nothing was deployed or activated.
 - Palette/wallpaper/rendered templates live under `~/.local/state/caelestia`.
 - Kitty uses its own Caelestia config and generated theme include. Live color
   reload addresses only its dedicated Unix sockets; no global PTY recoloring.
-  The existing Niri Kitty/Wallust configuration is unchanged.
+  Niri uses its own private runtime sockets and socket-only Kitty control.
 - DMS and its wallpaper timer are wanted by/part of `niri.service`, not generic
   graphical/timer targets. The timer no longer pulls in DMS. Session guards and
   a Hyprland-start cleanup prevent a leftover DMS service from competing.
@@ -230,7 +201,7 @@ actual hibernation depends on machine swap/resume setup and is not provisioned.
 
 These results describe earlier feature work, not tests rerun during Stage 1.
 References below to off-device testing concern a former builder; there is no
-active VPS or server. Current infrastructure consists only of the Dell laptop
+additional active builder. Current infrastructure consists only of the Dell laptop
 and the AORUS desktop awaiting NixOS installation. See
 [CONSOLIDATION_STAGE1.md](CONSOLIDATION_STAGE1.md) for current evaluation-only checks.
 
@@ -253,10 +224,10 @@ and the AORUS desktop awaiting NixOS installation. See
 - A separate, temporary diagnostic evaluation of the complete system with only
   Bitwarden omitted from the user package list **built successfully**, including
   Niri, DMS, Dank Greeter and the Caelestia desktop. This exclusion is NOT in the
-  repository configuration. The normal full target remains blocked until the
-  existing Bitwarden package can be built or obtained from a suitable cache.
+  repository configuration. That historical target remained blocked at the time; current results are
+  recorded separately in IMPLEMENTATION.md.
 
-Resolve that package blocker before activation; do not interpret the diagnostic
+The dependency has since been replaced; do not interpret the historical diagnostic
 build as a successful build of the unchanged full target. No configuration was
 activated or deployed, and no real graphical or authentication session was tested.
 
@@ -286,17 +257,10 @@ See `RECOVERY.md` for generation rollback and TTY recovery.
 
 ### Dell Zen Browser migration
 
-Zen is installed only on `xana-dell` from `zen-browser-flake`'s default/beta
-package. The pinned package defines `zen-beta.desktop`. Both `BROWSER` and
-`DEFAULT_BROWSER` are `zen-beta` on the Dell; the Lenovo keeps Brave. Caelestia's
-Super+W and Niri's Super+Alt+B launch Zen on the Dell. The shared Niri config is
-rendered using each host's browser setting; all other bindings are unchanged.
-Brave stays installed, and its profiles and user data are untouched.
-
-Nix syntax checks, lockfile scope checks, and full Dell system derivation
-evaluation passed historically on a former off-device test builder. Targeted
-evaluation confirmed the Dell MIME defaults and the retained retired Lenovo
-target's Brave defaults with no Zen package installed.
+Zen is installed on both hosts from the pinned beta package, with
+`zen-beta.desktop` MIME defaults and `BROWSER`/`DEFAULT_BROWSER=zen-beta`.
+Caelestia Super+W and Niri Super+Alt+B select Zen. Brave and its existing profiles
+remain installed. The shared Niri template follows the host's browser policy.
 
 After rebuilding the Dell and logging into a fresh session, check:
 

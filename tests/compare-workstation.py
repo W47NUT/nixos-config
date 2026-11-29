@@ -30,7 +30,7 @@ def working_copy(destination):
     for relative in extra:
         path = Path(relative)
         if relative and relative != BACKUP and (
-            path.parts[0] in {"profiles", "tests", "docs"}
+            path.parts[0] in {"profiles", "tests", "docs", "packages"}
             or (path.parts[0] == "hosts" and path.suffix in {".nix", ".kdl"})
         ):
             tracked.add(relative)

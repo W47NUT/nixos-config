@@ -5,6 +5,11 @@ result*
 # Runtime output and Python cache from the tracked application configuration.
 /dotfiles/btop/btop.log
 /dotfiles/ranger/colorschemes/__pycache__/
+/tests/__pycache__/
+/profiles/caelestia/__pycache__/
+
+# Preserved local recovery copy, never installation source.
+/hosts/x86_64-linux/xana-dell/default.nix.before-tailscale
 
 ### Linux ###
 *~

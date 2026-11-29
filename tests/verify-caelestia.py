@@ -14,16 +14,18 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-PREFIX = ".#nixosConfigurations.xana-dell.config."
+FLAKE = os.environ.get("NIXOS_TEST_FLAKE", "path:" + str(ROOT))
+PREFIX = FLAKE + "#nixosConfigurations.xana-dell.config."
 
 
 def run(*args, **kwargs):
     return subprocess.check_output(args, cwd=ROOT, text=True, **kwargs).strip()
 
 
-print(run("nix", "eval", "--impure", "--json", "--expr",
-          "import ./tests/caelestia-eval.nix { flake = builtins.getFlake (toString ./.); }"))
-outputs = json.loads(run("nix", "build", "--no-link", "--json", "--max-jobs", "1", "--cores", "2",
+print(run("nix", "eval", "--no-write-lock-file", "--option", "allow-import-from-derivation", "false",
+          "--impure", "--json", "--expr",
+          "import ./tests/caelestia-eval.nix { flake = builtins.getFlake " + json.dumps(FLAKE) + "; }"))
+outputs = json.loads(run("nix", "build", "--no-write-lock-file", "--no-link", "--json", "--max-jobs", "1", "--cores", "2",
                          PREFIX + "system.build.caelestia-dotfiles",
                          PREFIX + "programs.hyprland.package",
                          PREFIX + "system.build.caelestia-cli",

@@ -1,5 +1,8 @@
 # Stage 2 shared configuration extraction
 
+Historical record: this describes the accepted stage at its checkpoint. For the
+current implementation and validation, see [IMPLEMENTATION.md](IMPLEMENTATION.md).
+
 ## Starting checkpoint
 
 Stage 1 was reviewed against `CONSOLIDATION_STAGE1.md`: exactly its 11 tracked
