@@ -2,6 +2,10 @@
 .direnv*
 result*
 
+# Runtime output and Python cache from the tracked application configuration.
+/dotfiles/btop/btop.log
+/dotfiles/ranger/colorschemes/__pycache__/
+
 ### Linux ###
 *~
 

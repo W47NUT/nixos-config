@@ -2,10 +2,12 @@
 
 ## Scope and architecture
 
-This branch adds `profiles/caelestia`, imported only by `hosts/x86_64-linux/xana-dell`.
-It does not replace `profiles/xana`, introduce Home Manager, or change the other
-`xana` host's desktop selection. The repository's flake-parts host discovery is
-unchanged. Niri remains the default session and Dank Greeter remains installed.
+The Caelestia feature history adds `profiles/caelestia`, imported only by
+`hosts/x86_64-linux/xana-dell`. It does not replace `profiles/xana` or introduce
+Home Manager. The retired Lenovo `xana` definition remains temporarily for tests;
+AORUS is planned and has no host definition yet. The repository's flake-parts
+host discovery is unchanged. Niri remains the default session and Dank Greeter
+remains installed.
 No installer, pacman, `caelestia install`, or `caelestia update` is needed.
 
 The official shell flake's `with-cli` package supplies the complete shell, QML
@@ -30,8 +32,10 @@ extension installations are deliberately not applied to personal applications.
 
 ## Before activation (performed by the owner, not by the implementation agent)
 
-1. Pull `feat/caelestia-hyprland`. Review the diff and keep the previous boot
-   generation. Do not merge to main until desktop tests pass.
+1. Use the reviewed revision selected for deployment. Review the diff, preserve
+   unfinished work and keep the previous boot generation. Main currently
+   predates the Caelestia/Zen work; consolidation waits for validation. Do not
+   automatically pull or switch branches in a worktree with unfinished changes.
 2. Back up any existing `~/.config/hypr` and `~/.config/caelestia` directories
    belonging to `w47nut`. This profile declaratively owns upstream Lua files,
    `hypr-vars.lua`, `hypr-user.lua`, `cli.json`, and its dedicated Kitty config.
@@ -66,8 +70,12 @@ caelestia scheme set -n dynamic
 ```
 
 Change wallpapers in the shell or with `caelestia wallpaper -f /path/to/image`.
-The picker uses the existing `~/.local/share/wallpapers/xana` collection. User
-images can be selected by changing `paths.wallpaperDir` in shell settings.
+The current picker and hourly random rotation use
+`~/.local/share/wallpapers/community`. That collection is manually populated; the
+repository does not create it yet. The bundled `xana` collection supplies the
+first-start forest image. Provisioning the community directory is deferred;
+Stage 1 preserves the current desktop behavior and existing user images. User
+images can also be selected by changing `paths.wallpaperDir` in shell settings.
 
 Essential keys:
 
@@ -171,11 +179,12 @@ CAELESTIA_TEST_FUZZEL="$(nix build --no-link --print-out-paths --impure --expr '
 python3 tests/verify-caelestia.py
 ```
 
-For this change, flake evaluation, component builds, unit tests, the real Lua
+During earlier feature validation, flake evaluation, component builds, unit tests, the real Lua
 parser and generated-theme validation passed. Real Fuzzel launch and private
 socket/Escape/Enter dismissal were exercised under headless Sway, not on the laptop.
-A headless Hyprland launch was attempted but the server lacks its required
-GPU/GBM setup; live Hyprland IPC and physical Super+/ dispatch remain untested.
+A historical headless Hyprland launch on a former off-device test builder
+failed because that environment lacked the required GPU/GBM setup; those checks
+did not establish live Hyprland IPC or physical Super+/ dispatch.
 The full system build was retried but stopped at the execution time limit while
 building the same inherited Bitwarden derivation documented below; a complete
 system build is not claimed. Nothing was deployed or activated.
@@ -211,7 +220,13 @@ NixOS does not ship Arch's Geoclue demo agent, so that autostart is removed.
 Change the coordinates in the Nix adaptation when moving. Sleep shortcut uses suspend, not suspend-then-hibernate;
 actual hibernation depends on machine swap/resume setup and is not provisioned.
 
-## Implementation validation results
+## Historical implementation validation results
+
+These results describe earlier feature work, not tests rerun during Stage 1.
+References below to off-device testing concern a former builder; there is no
+active VPS or server. Current infrastructure consists only of the Dell laptop
+and the AORUS desktop awaiting NixOS installation. See
+[CONSOLIDATION_STAGE1.md](CONSOLIDATION_STAGE1.md) for current evaluation-only checks.
 
 - `nix flake check --no-build --keep-going`: passed for x86_64-linux, including
   both NixOS configurations. Existing flake-parts custom-output warnings remain;
@@ -273,8 +288,9 @@ rendered using each host's browser setting; all other bindings are unchanged.
 Brave stays installed, and its profiles and user data are untouched.
 
 Nix syntax checks, lockfile scope checks, and full Dell system derivation
-evaluation passed on the VPS. Targeted evaluation confirmed the Dell MIME
-defaults and the Lenovo's Brave defaults with no Zen package installed.
+evaluation passed historically on a former off-device test builder. Targeted
+evaluation confirmed the Dell MIME defaults and the retained retired Lenovo
+target's Brave defaults with no Zen package installed.
 
 After rebuilding the Dell and logging into a fresh session, check:
 
@@ -293,4 +309,6 @@ The MIME queries should return `zen-beta.desktop`. Existing per-user
 `~/.config/mimeapps.list` or desktop-specific MIME settings can override the
 system defaults; check those if a query still returns Brave. Test both browser
 shortcuts, HTML file opening, portals/screen sharing, and that Brave still opens
-its existing profile. No Dell activation or graphical testing was done on the VPS.
+its existing profile. That historical off-device validation did not establish
+Dell activation or graphical behavior. No such builder is part of the current
+infrastructure.

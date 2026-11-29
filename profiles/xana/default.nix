@@ -169,11 +169,12 @@
       ll = "${pkgs.eza}/bin/eza --color always --icons --hyperlink --group-directories-first --tree --level=1 --long --header --inode --links";
       la = "${pkgs.eza}/bin/eza --color always --icons --hyperlink --group-directories-first --tree --level=1 --long --header --inode --links --all";
 
-      rebuild = "${pkgs.nh}/bin/nh os -v switch \"$HOME/flake\"";
-      repl = "${pkgs.nh}/bin/nh os -v repl \"$HOME/flake\"";
-      build-vm = "${pkgs.nh}/bin/nh os -v switch \"$HOME/flake\"";
+      # Select this host explicitly; build-vm must never activate the host system.
+      rebuild = "sudo nixos-rebuild switch --flake /etc/nixos-config#${config.networking.hostName} --no-write-lock-file";
+      repl = "${pkgs.nh}/bin/nh os repl --hostname ${config.networking.hostName} /etc/nixos-config";
+      build-vm = "nixos-rebuild build-vm --flake /etc/nixos-config#${config.networking.hostName} --no-write-lock-file";
       clean = "${pkgs.nh}/bin/nh clean all";
-      dry-build = "nixos-rebuild -v --use-remote-sudo  dry-build --flake \"$HOME/flake\"";
+      dry-build = "nixos-rebuild dry-build --flake /etc/nixos-config#${config.networking.hostName} --no-write-lock-file";
     };
 
     systemPackages = with pkgs; [

@@ -6,10 +6,22 @@
   conventional single-file `nixosConfigurations` setup and has no Home Manager.
 - `profiles/xana` is the shared Niri + Dank Material Shell + Dank Greeter baseline.
 - `xana-dell` is the primary Dell machine, user `w47nut`, NixOS stateVersion 26.05.
-- `xana` is the original Lenovo Yoga, stateVersion 25.05. Do not infer that it is
-  the separate always-on server with a similar name.
+- `aorus` is the planned AORUS NixOS gaming/development workstation. Its host and
+  hardware configuration have not been implemented.
+- There is no active VPS, server, WSL host or other machine. `xana` is a retired
+  Lenovo Yoga definition (stateVersion 25.05), retained temporarily until its
+  dependent tests can be updated coherently. Shared Xana styling is not retired.
+- `main` is the intended production branch but predates the current Caelestia/Zen
+  history. Stage 1 maintenance starts at `9003c23` on
+  `maintenance/stage1-foundation`; main consolidation and host retirement wait.
 - Desktop experiments belong on feature branches. Implementation and validation
   are repository work; activation and real desktop tests are owner-operated.
+- Codex CLI is manually installed through OpenAI's official installer. Do not
+  introduce shared AI services or AORUS inference/CUDA AI packages. Preserve the
+  Dell's external Creature Lab/Ollama environment, Docker data and credentials.
+
+See [CONSOLIDATION_STAGE1.md](CONSOLIDATION_STAGE1.md) for the Git/stash/backup and
+deployed-generation baseline, sensitive-content findings and Stage 1 validation.
 
 ## Caelestia feature
 
@@ -26,8 +38,9 @@ and hardware/session tests. `tests/caelestia-eval.nix` checks host/fallback
 invariants; `tests/verify-caelestia.py` builds and exercises configuration in an
 isolated temporary HOME without activation.
 
-Validation caveat: the full target currently fails while building inherited
+Historical validation caveat: the full target failed while building inherited
 Bitwarden Desktop 2026.5.0 (same derivation as baseline main). A temporary
 Bitwarden-excluded diagnostic system build passed, but no application was removed
-from the repository. Resolve that dependency before activation; see
+from the repository. Stage 1 does not retry a full build or change dependencies.
+Resolve that dependency before activation; see
 `docs/CAELESTIA.md` for exact results and untested desktop behaviors.
