@@ -1,38 +1,23 @@
 {
   pkgs,
   lib,
-  inputs,
   ...
 }:
 
 {
   imports = [
     ./hardware-configuration.nix
-    ../../../profiles/xana
+    ../../../profiles/workstation
     ../../../profiles/caelestia
+    ../../../profiles/desktop/zen.nix
   ];
 
   networking.hostName = "xana-dell";
 
-  environment.systemPackages = [
-    pkgs.ripgrep
-    inputs.zen-browser.packages.${pkgs.stdenv.hostPlatform.system}.default
-  ];
-
-  environment.sessionVariables = {
-    BROWSER = lib.mkForce "zen-beta";
-    DEFAULT_BROWSER = lib.mkForce "zen-beta";
-  };
-
-  # The beta package installs share/applications/zen-beta.desktop.
-  xdg.mime.defaultApplications = {
-    "x-scheme-handler/http" = "zen-beta.desktop";
-    "x-scheme-handler/https" = "zen-beta.desktop";
-    "text/html" = "zen-beta.desktop";
-    "application/xhtml+xml" = "zen-beta.desktop";
-  };
-
-  services.tailscale.enable = true;
+  environment.systemPackages = [ pkgs.ripgrep ];
+  # Host choices, rather than hidden defaults in a shared capability.
+  services.displayManager.defaultSession = lib.mkForce "niri";
+  workstation.niri.outputConfig = builtins.readFile ./niri-outputs.kdl;
 
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;

@@ -23,12 +23,7 @@ input {
     focus-follows-mouse
 }
 
-output "eDP-1" {
-    mode "2256x1504@59.999"
-    scale 1
-    transform "normal"
-    position x=0 y=0
-}
+@HOST_OUTPUTS@
 
 layout {
     gaps 8

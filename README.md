@@ -12,8 +12,8 @@ Personal NixOS flake for the Dell laptop and planned AORUS workstation.
 There is no active VPS, server or other computer. The retired Lenovo `xana`
 definition remains temporarily for compatibility with existing tests; it is not
 an active machine. Its removal and the AORUS implementation are deferred.
-`profiles/xana` and the Xana visual assets are shared functionality and styling,
-independent of the retired machine.
+Xana visual assets remain shared functionality and styling, independent of the
+retired machine. `profiles/xana` is now a temporary compatibility import for it.
 
 ## Repository layout
 
@@ -24,7 +24,12 @@ hosts/x86_64-linux/      Machine-specific NixOS configurations
 lib/                     Shared Nix helper functions
 modules/                 Flake-parts extensions (not ordinary host profiles)
 packages/                Locally packaged software
-profiles/xana/           Shared Xana desktop and user configuration
+profiles/workstation/    Shared workstation composition
+profiles/base/           Base system, account and networking
+profiles/development/    Shell, editor/tooling and Docker
+profiles/desktop/        Common desktop, Niri/DMS, fonts and optional Zen
+profiles/caelestia/      Optional Hyprland/Caelestia capability
+profiles/xana/           Retired-host compatibility import
 docs/RECOVERY.md         Rollback and rescue instructions
 flake.nix                Flake inputs and exported configurations
 flake.lock               Pinned dependency versions
@@ -40,6 +45,11 @@ first-login, keybinding, state ownership, and desktop acceptance checks.
 Stage 1 maintenance is on `maintenance/stage1-foundation`; it does not change
 desktop session selection. The baseline, scope and validation are recorded in
 [docs/CONSOLIDATION_STAGE1.md](docs/CONSOLIDATION_STAGE1.md).
+
+Stage 1 is checkpointed locally at `dace9e4`. Stage 2 extracts shared configuration
+without changing Dell desktop choices; its changes remain uncommitted for review.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for module ownership and
+[docs/CONSOLIDATION_STAGE2.md](docs/CONSOLIDATION_STAGE2.md) for validation limits.
 
 ## Dell rebuild commands
 

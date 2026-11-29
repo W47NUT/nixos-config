@@ -3,12 +3,18 @@
 ## Scope and architecture
 
 The Caelestia feature history adds `profiles/caelestia`, imported only by
-`hosts/x86_64-linux/xana-dell`. It does not replace `profiles/xana` or introduce
-Home Manager. The retired Lenovo `xana` definition remains temporarily for tests;
+`hosts/x86_64-linux/xana-dell`. Stage 2 extracts the former shared `profiles/xana`
+into `profiles/workstation` and its base/development/desktop modules; no Home
+Manager is introduced. The retired Lenovo `xana` definition remains temporarily for tests;
 AORUS is planned and has no host definition yet. The repository's flake-parts
 host discovery is unchanged. Niri remains the default session and Dank Greeter
 remains installed.
 No installer, pacman, `caelestia install`, or `caelestia update` is needed.
+
+The Dell host owns its unchanged Niri default. DMS/Wallust session isolation now
+lives in `profiles/desktop/niri`, while this profile owns Caelestia/Hyprland only.
+See [ARCHITECTURE.md](ARCHITECTURE.md) and
+[CONSOLIDATION_STAGE2.md](CONSOLIDATION_STAGE2.md) for the structural extraction.
 
 The official shell flake's `with-cli` package supplies the complete shell, QML
 plugin, Quickshell, fonts, helpers and CLI. Its upstream dependency graph is kept

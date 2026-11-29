@@ -1,4 +1,4 @@
-# Opt-in desktop profile: imported only by xana-dell, alongside profiles/xana.
+# Optional Hyprland/Caelestia capability; each host selects its default session.
 {
   pkgs,
   lib,
@@ -6,8 +6,8 @@
   ...
 }:
 let
-  system = pkgs.stdenv.hostPlatform.system;
-  hyprland = pkgs.hyprland; # 26.05 already includes Lua and native scrolling.
+  inherit (pkgs.stdenv.hostPlatform) system;
+  inherit (pkgs) hyprland; # 26.05 already includes Lua and native scrolling.
   fuzzelForCaelestia = pkgs.writeShellScript "caelestia-fuzzel" ''
     theme="$HOME/.local/state/caelestia/theme/fuzzel.ini"
     if [ -r "$theme" ]; then
@@ -166,27 +166,23 @@ let
       };
     }
   );
-  niriOnly = pkgs.writeShellScript "in-niri-session" ''
-    case "''${XDG_CURRENT_DESKTOP:-}" in
-      niri|niri:*) exit 0 ;;
-      *) exit 1 ;;
-    esac
-  '';
 in
 {
-  programs.hyprland = {
-    enable = true;
-    package = hyprland;
-    portalPackage = pkgs.xdg-desktop-portal-hyprland;
-    withUWSM = false; # Upstream execs.lua owns shell/clipboard lifecycle.
+  programs = {
+    hyprland = {
+      enable = true;
+      package = hyprland;
+      portalPackage = pkgs.xdg-desktop-portal-hyprland;
+      withUWSM = false; # Upstream execs.lua owns shell/clipboard lifecycle.
+    };
+    dconf.enable = true;
+    ydotool.enable = true;
   };
-  # Niri remains the default. Hyprland is selectable in Dank Greeter.
-  services.displayManager.defaultSession = lib.mkForce "niri";
-  services.gnome.gnome-keyring.enable = true;
+  services = {
+    gnome.gnome-keyring.enable = true;
+    power-profiles-daemon.enable = true;
+  };
   security.pam.services.caelestia = { };
-  programs.dconf.enable = true;
-  programs.ydotool.enable = true;
-  services.power-profiles-daemon.enable = true;
   hardware.i2c.enable = true;
   services.udev.packages = [ pkgs.brightnessctl ];
   users.users.w47nut.extraGroups = [
@@ -232,74 +228,58 @@ in
     };
   };
 
-  # DMS is a Niri service, not a generic graphical-session service. The
-  # greeter is a separate user/process and is deliberately left untouched.
-  systemd.user.services.dms = {
-    wantedBy = lib.mkForce [ "niri.service" ];
-    partOf = lib.mkForce [ "niri.service" ];
-    serviceConfig.ExecCondition = "${niriOnly}";
-  };
-  systemd.user.services.xana-wallust-sync = {
-    wants = lib.mkForce [ ];
-    partOf = [ "niri.service" ];
-    serviceConfig.ExecCondition = "${niriOnly}";
-  };
-  systemd.user.timers.xana-wallust-sync = {
-    wantedBy = lib.mkForce [ "niri.service" ];
-    partOf = [ "niri.service" ];
-  };
-
-  # Keep directories writable for the CLI's atomic theme writes. Never link
-  # all of ~/.config/hypr or its scheme directory into the Nix store.
-  systemd.user.tmpfiles.users.w47nut.rules = [
-    "d %h/.config/hypr 0700 - - -"
-    "d %h/.config/hypr/scheme 0700 - - -"
-    "L+ %h/.config/hypr/hyprland.lua - - - - ${dots}/hyprland.lua"
-    "L+ %h/.config/hypr/variables.lua - - - - ${dots}/variables.lua"
-    "L+ %h/.config/hypr/utils - - - - ${dots}/utils"
-    "L+ %h/.config/hypr/hyprland - - - - ${dots}/hyprland"
-    "L+ %h/.config/hypr/scheme/default.lua - - - - ${dots}/scheme/default.lua"
-    "C %h/.config/hypr/scheme/current.lua 0600 - - - ${dots}/scheme/default.lua"
-    "d %h/.config/caelestia 0700 - - -"
-    "L+ %h/.config/caelestia/hypr-vars.lua - - - - ${./hypr-vars.lua}"
-    "L+ %h/.config/caelestia/hypr-user.lua - - - - ${./hypr-user.lua}"
-    "L+ %h/.config/caelestia/shortcut-descriptions.lua - - - - ${./shortcut-descriptions.lua}"
-    "C %h/.config/caelestia/shell.json 0600 - - - ${shellConfig}"
-    "L+ %h/.config/caelestia/cli.json - - - - ${cliConfig}"
-    "L+ %h/.config/caelestia/kitty.conf - - - - ${./kitty.conf}"
-    "d %h/.config/caelestia/templates 0700 - - -"
-    "L+ %h/.config/caelestia/templates/kitty.conf - - - - ${./kitty-theme.conf}"
-    "L+ %h/.config/caelestia/templates/fuzzel.ini - - - - ${./fuzzel-theme.ini}"
-  ];
-
   # Expose reproducible artifacts for isolated builds and config validation.
-  system.build.caelestia-shortcuts = shortcuts;
-  system.build.caelestia-shell = shell;
-  system.build.caelestia-cli = cli;
-  system.build.caelestia-cli-config = cliConfig;
-  system.build.caelestia-dotfiles = dots;
-
-  systemd.user.services.caelestia-wallpaper-rotate = {
-    description = "Rotate Caelestia wallpaper";
-    serviceConfig = {
-      Type = "oneshot";
-      ExecCondition = "${pkgs.writeShellScript "check-caelestia-session" ''
-        case "''${XDG_CURRENT_DESKTOP:-}" in
-          Hyprland|Hyprland:*) ;;
-          *) exit 1 ;;
-        esac
-        ${hyprland}/bin/hyprctl monitors >/dev/null 2>&1
-      ''}";
-      ExecStart = "${cli}/bin/caelestia wallpaper -r /home/w47nut/.local/share/wallpapers/community";
-    };
+  system.build = {
+    caelestia-shortcuts = shortcuts;
+    caelestia-shell = shell;
+    caelestia-cli = cli;
+    caelestia-cli-config = cliConfig;
+    caelestia-dotfiles = dots;
   };
 
-  systemd.user.timers.caelestia-wallpaper-rotate = {
-    description = "Change Caelestia wallpaper every hour";
-    wantedBy = [ "timers.target" ];
-    timerConfig = {
-      OnCalendar = "hourly";
-      Persistent = false;
+  # Keep managed theme directories writable for the CLI's atomic writes.
+  systemd.user = {
+    tmpfiles.users.w47nut.rules = [
+      "d %h/.config/hypr 0700 - - -"
+      "d %h/.config/hypr/scheme 0700 - - -"
+      "L+ %h/.config/hypr/hyprland.lua - - - - ${dots}/hyprland.lua"
+      "L+ %h/.config/hypr/variables.lua - - - - ${dots}/variables.lua"
+      "L+ %h/.config/hypr/utils - - - - ${dots}/utils"
+      "L+ %h/.config/hypr/hyprland - - - - ${dots}/hyprland"
+      "L+ %h/.config/hypr/scheme/default.lua - - - - ${dots}/scheme/default.lua"
+      "C %h/.config/hypr/scheme/current.lua 0600 - - - ${dots}/scheme/default.lua"
+      "d %h/.config/caelestia 0700 - - -"
+      "L+ %h/.config/caelestia/hypr-vars.lua - - - - ${./hypr-vars.lua}"
+      "L+ %h/.config/caelestia/hypr-user.lua - - - - ${./hypr-user.lua}"
+      "L+ %h/.config/caelestia/shortcut-descriptions.lua - - - - ${./shortcut-descriptions.lua}"
+      "C %h/.config/caelestia/shell.json 0600 - - - ${shellConfig}"
+      "L+ %h/.config/caelestia/cli.json - - - - ${cliConfig}"
+      "L+ %h/.config/caelestia/kitty.conf - - - - ${./kitty.conf}"
+      "d %h/.config/caelestia/templates 0700 - - -"
+      "L+ %h/.config/caelestia/templates/kitty.conf - - - - ${./kitty-theme.conf}"
+      "L+ %h/.config/caelestia/templates/fuzzel.ini - - - - ${./fuzzel-theme.ini}"
+    ];
+    services.caelestia-wallpaper-rotate = {
+      description = "Rotate Caelestia wallpaper";
+      serviceConfig = {
+        Type = "oneshot";
+        ExecCondition = "${pkgs.writeShellScript "check-caelestia-session" ''
+          case "''${XDG_CURRENT_DESKTOP:-}" in
+            Hyprland|Hyprland:*) ;;
+            *) exit 1 ;;
+          esac
+          ${hyprland}/bin/hyprctl monitors >/dev/null 2>&1
+        ''}";
+        ExecStart = "${cli}/bin/caelestia wallpaper -r /home/w47nut/.local/share/wallpapers/community";
+      };
+    };
+    timers.caelestia-wallpaper-rotate = {
+      description = "Change Caelestia wallpaper every hour";
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = "hourly";
+        Persistent = false;
+      };
     };
   };
 }
