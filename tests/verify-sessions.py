@@ -16,7 +16,7 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-FLAKE = os.environ.get("NIXOS_TEST_FLAKE", "path:" + str(ROOT))
+FLAKE = os.environ.get("NIXOS_TEST_FLAKE", "git+" + ROOT.as_uri())
 HOSTS = ("aorus", "xana-dell")
 
 

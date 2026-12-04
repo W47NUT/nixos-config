@@ -52,49 +52,13 @@ includes no runtime logs, credentials or Git history. The manifests guard the
 installed source and the exact validated result. No store output path is embedded
 here because source-backed links would make that output change again.
 
-## Owner deployment
+## Deployment record
 
-On Dell:
-
-```sh
-cd /tmp
-sha256sum -c aorus-login-fix.sha256
-scp -F /dev/null aorus-login-fix.tar.gz aorus-login-fix.before.sha256 aorus-login-fix.after.sha256 aorus-login-fix.system-path aorus-login-fix.sha256 w47nut@192.168.1.218:/tmp/
-ssh -F /dev/null w47nut@192.168.1.218
-```
-
-On AORUS, use SSH or a TTY. This restarts the greeter after deployment, so do not
-run it from an active graphical session. The checks stop on changed source, an
-existing backup/new-file destination, or a system differing from the validated
-build. If a check fails, preserve the files and inspect the difference; do not
-force extraction or remove the backup. No root-owned checkout ownership change,
-`sudo git`, home cleanup or partition operation is necessary.
-
-```sh
-set -eu
-cd /tmp
-sha256sum -c aorus-login-fix.sha256
-cd /etc/nixos-config
-sha256sum -c /tmp/aorus-login-fix.before.sha256
-test ! -e tests/verify-sessions.py
-test ! -L tests/verify-sessions.py
-test ! -e docs/AORUS_LOGIN_FIX.md
-test ! -L docs/AORUS_LOGIN_FIX.md
-test ! -e /etc/nixos-config.before-login-fix
-test ! -L /etc/nixos-config.before-login-fix
-sudo cp -a /etc/nixos-config /etc/nixos-config.before-login-fix
-sudo tar --no-same-owner -xzf /tmp/aorus-login-fix.tar.gz -C /etc/nixos-config
-sha256sum -c /tmp/aorus-login-fix.after.sha256
-nix build --no-write-lock-file --no-link --print-out-paths path:/etc/nixos-config#nixosConfigurations.aorus.config.system.build.toplevel > /tmp/aorus-login-fix.built-system
-cmp /tmp/aorus-login-fix.system-path /tmp/aorus-login-fix.built-system
-sudo nixos-rebuild switch --flake path:/etc/nixos-config#aorus --no-write-lock-file
-sudo systemctl restart greetd
-```
-
-The final restart makes the greeter inherit the corrected session directory even
-if `nixos-rebuild` did not restart its unchanged service unit. Select **Hyprland**
-explicitly; the unsupported **Hyprland (uwsm-managed)** choice should be absent.
-No deletion of remembered greeter state is required. Keep old system generations.
+The one-time bundle used checksums to identify the previous source and verify the
+updated system build. It retained `/etc/nixos-config.before-login-fix`. After
+activation, the owner restarted `greetd` to load the corrected session directory.
+Use the current [reviewed Git deployment procedure](AORUS_INSTALL.md#deploy-the-reviewed-workstation)
+for future deployments.
 
 ## Acceptance and recovery
 

@@ -9,7 +9,10 @@
 
 pkgs.writeShellApplication {
   name = "rebuild";
-  runtimeInputs = [ pkgs.nh ];
+  runtimeInputs = [
+    pkgs.git
+    pkgs.nh
+  ];
   text = ''
     if [[ $# -ne 2 ]]; then
       echo "Usage: rebuild HOST {build|build-vm|repl|switch|boot|test}" >&2
@@ -21,9 +24,16 @@ pkgs.writeShellApplication {
       build|build-vm|repl|switch|boot|test) ;;
       *) echo "Unsupported action: $action" >&2; exit 2 ;;
     esac
+    source_ref=git+file:///etc/nixos-config
+    case "$action" in
+      switch|boot|test)
+        rev=$(git -C /etc/nixos-config rev-parse --verify HEAD)
+        source_ref="$source_ref?rev=$rev"
+        ;;
+    esac
     if [[ "$action" == repl ]]; then
-      exec nh os repl --hostname "$host" /etc/nixos-config
+      exec nh os repl --hostname "$host" "$source_ref"
     fi
-    exec nh os "$action" --hostname "$host" /etc/nixos-config --no-write-lock-file
+    exec nh os "$action" --hostname "$host" "$source_ref" --no-write-lock-file
   '';
 }

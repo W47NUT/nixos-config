@@ -78,14 +78,16 @@ Do not delete an existing worktree to make room.
 ```zsh
 git worktree add --detach /tmp/nixos-recovery-xana-dell 'REPLACE_WITH_REVIEWED_COMMIT_OR_TAG'
 cd /tmp/nixos-recovery-xana-dell
-sudo nixos-rebuild build --flake .#xana-dell --no-write-lock-file
+rev=$(git rev-parse --verify HEAD)
+source_ref="git+file:///etc/nixos-config?rev=$rev"
+sudo nixos-rebuild build --flake "$source_ref#xana-dell" --no-write-lock-file
 ```
 
 A successful build does not activate the system. After reviewing the result and
 when deployment is authorized, prepare it for the next boot:
 
 ```zsh
-sudo nixos-rebuild boot --flake .#xana-dell --no-write-lock-file
+sudo nixos-rebuild boot --flake "$source_ref#xana-dell" --no-write-lock-file
 sudo systemctl reboot
 ```
 

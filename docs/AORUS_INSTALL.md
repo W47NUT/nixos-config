@@ -95,12 +95,12 @@ sudo nixos-install --root /mnt --flake path:/mnt/etc/nixos-config#aorus --no-wri
 sudo nixos-enter --root /mnt -c 'passwd w47nut'
 ```
 
-The source archive is not a binary system closure. The installer needs Internet
-access and sufficient disk space to fetch the locked inputs/packages and build
-uncached paths. No dependency update is required. `path:` includes all source even
-before Git tracking. The `cmp` check verifies the built system matches the exact archive build
-validated on Dell. The evaluation/build and installation must all
-succeed; do not substitute the software fixture or bypass a failed check.
+The installer needs Internet access and disk space for the locked inputs and
+uncached packages. The `path:` reference here is for the verified, extracted
+installation archive. It copies every file in that directory. Use the Git-based
+procedure below for deployments from a checkout. The `cmp` check verifies the
+built system matches the exact archive build validated on Dell. The evaluation,
+build, and installation must all succeed.
 
 Read the installer result and set the root recovery password when prompted. Set
 `w47nut`'s password before reboot: no password or SSH authorized key is embedded
@@ -173,16 +173,18 @@ applies them without manually changing the live mount or seed.
 
 ## Deploy the reviewed workstation
 
-After approval, run this in Zsh from the reviewed checkout on AORUS. The build
-checks the closure without deploying it. The boot action stages a generation
-while leaving the running session active.
+After approval, verify that the checkout's `HEAD` is the reviewed `main` revision.
+Run this in Zsh on AORUS. Both commands use the same commit. The boot action
+stages a generation for the next boot.
 
 ```zsh
 cd /etc/nixos-config &&
   [[ $(hostname) == aorus ]] &&
+  rev=$(git rev-parse --verify HEAD) &&
+  source_ref="git+file:///etc/nixos-config?rev=$rev" &&
   nix build --no-link --no-write-lock-file \
-    'path:/etc/nixos-config#nixosConfigurations.aorus.config.system.build.toplevel' &&
-  sudo nixos-rebuild boot --flake 'path:/etc/nixos-config#aorus' --no-write-lock-file
+    "$source_ref#nixosConfigurations.aorus.config.system.build.toplevel" &&
+  sudo nixos-rebuild boot --flake "$source_ref#aorus" --no-write-lock-file
 ```
 
 When applications are closed and you are ready to boot the staged generation:

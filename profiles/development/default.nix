@@ -35,11 +35,14 @@ in
       la = "${pkgs.eza}/bin/eza --color always --icons --hyperlink --group-directories-first --tree --level=1 --long --header --inode --links --all";
 
       # Select this host explicitly; build-vm must never activate the host system.
-      rebuild = "sudo nixos-rebuild switch --flake /etc/nixos-config#${config.networking.hostName} --no-write-lock-file";
-      repl = "${pkgs.nh}/bin/nh os repl --hostname ${config.networking.hostName} /etc/nixos-config";
-      build-vm = "nixos-rebuild build-vm --flake /etc/nixos-config#${config.networking.hostName} --no-write-lock-file";
+      rebuild = ''
+        (rev=$(git -C /etc/nixos-config rev-parse --verify HEAD) &&
+          sudo nixos-rebuild switch --flake "git+file:///etc/nixos-config?rev=$rev#${config.networking.hostName}" --no-write-lock-file)
+      '';
+      repl = "${pkgs.nh}/bin/nh os repl --hostname ${config.networking.hostName} git+file:///etc/nixos-config";
+      build-vm = "nixos-rebuild build-vm --flake git+file:///etc/nixos-config#${config.networking.hostName} --no-write-lock-file";
       clean = "${pkgs.nh}/bin/nh clean all";
-      dry-build = "nixos-rebuild dry-build --flake /etc/nixos-config#${config.networking.hostName} --no-write-lock-file";
+      dry-build = "nixos-rebuild dry-build --flake git+file:///etc/nixos-config#${config.networking.hostName} --no-write-lock-file";
     };
     systemPackages = with pkgs; [
       git
