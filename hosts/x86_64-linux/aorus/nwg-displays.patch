@@ -1,0 +1,91 @@
+--- a/nwg_displays/tools.py
++++ b/nwg_displays/tools.py
+@@ -90,6 +90,11 @@
+ 
+ 
+ def hyprctl(cmd):
++    if cmd.startswith("dispatch dpms "):
++        _, _, action, monitor = cmd.split(" ", 3)
++        cmd = "dispatch hl.dsp.dpms({action = %s, monitor = %s})" % (
++            json.dumps(action), json.dumps(monitor)
++        )
+     # /tmp/hypr moved to $XDG_RUNTIME_DIR/hypr in #5788
+     xdg_runtime_dir = os.getenv("XDG_RUNTIME_DIR")
+     hypr_dir = f"{xdg_runtime_dir}/hypr" if xdg_runtime_dir and os.path.isdir(
+@@ -98,11 +103,10 @@
+     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+     s.connect(f"{hypr_dir}/{os.getenv('HYPRLAND_INSTANCE_SIGNATURE')}/.socket.sock")
+ 
+-    s.send(cmd.encode("utf-8"))
+-    output = s.recv(20480).decode('utf-8')
+-    s.close()
+-
+-    return output
++    with s:
++        s.sendall(cmd.encode("utf-8"))
++        with s.makefile("r", encoding="utf-8") as response:
++            return response.read()
+ 
+ 
+ def is_command(cmd):
+@@ -264,7 +268,9 @@
+         # 1. Mirroring is impossible to check in any way. We need to parse back the monitors.conf file, and it sucks.
+         mirrors = {}
+         hypr_config_dir = os.path.join(get_config_home(), "hypr")
+-        monitors_file = os.path.join(hypr_config_dir, "monitors.conf")
++        monitors_file = os.environ.get("AORUS_MONITORS_CONF") or os.path.join(
++            hypr_config_dir, "monitors.conf"
++        )
+         if os.path.isfile(monitors_file):
+             lines = load_text_file(monitors_file).splitlines()
+             for line in lines:
+@@ -279,7 +285,7 @@
+         transforms = {0: "normal", 1: "90", 2: "180", 3: "270", 4: "flipped", 5: "flipped-90", 6: "flipped-180",
+                       7: "flipped-270"}
+         for m in monitors:
+-            outputs_dict[m["name"]]["mirror"] = mirrors[name] if name in mirrors else ""
++            outputs_dict[m["name"]]["mirror"] = mirrors.get(m["name"], mirrors.get("desc:" + m["description"], ""))
+ 
+             outputs_dict[m["name"]]["scale_filter"] = None
+             outputs_dict[m["name"]]["modes"] = []
+@@ -302,8 +308,6 @@
+             outputs_dict[m["name"]]["scale"] = m["scale"]
+             outputs_dict[m["name"]]["focused"] = m["focused"]
+             outputs_dict[m["name"]]["dpms"] = m["dpmsStatus"]
+-
+-            outputs_dict[name]["modes"] = []
+ 
+             for item in m["availableModes"]:
+                 line = item[:-2]  # split "Hz"
+--- a/nwg_displays/main.py
++++ b/nwg_displays/main.py
+@@ -1052,8 +1052,7 @@
+         else:
+             save_list_to_text_file(backup, path)
+         confirm_win.close()
+-        # Don't execute any command here, just save the file and wait for Hyprland to notice and apply the change.
+-        # Let's give it some time to do it before refreshing UI.
++        hyprctl("reload")
+         GLib.timeout_add(2000, create_display_buttons)
+ 
+     elif os.getenv("NIRI_SOCKET"):
+@@ -1250,6 +1249,9 @@
+         config["profile-bound-wallpapers"] = True
+         save_json(config, config_file)
+ 
++    if os.environ.get("AORUS_MONITORS_CONF"):
++        config["profile-bound-wallpapers"] = False
++
+     # Initialize the profile manager
+     global profile_manager
+     profile_manager = ProfileManager(config_dir, config, voc)
+@@ -1567,6 +1569,9 @@
+     provider.load_from_data(css)
+ 
+     window.show_all()
++    if os.environ.get("AORUS_MONITORS_CONF"):
++        form_workspaces.hide()
++        form_profile_wallpapers.hide()
+ 
+     # Gtk.Fixed does not respect expand properties. That's why we need
+     # to scale the window automagically if opened as a floating_con

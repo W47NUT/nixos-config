@@ -2,7 +2,9 @@
 
 The supported machines are `xana-dell` and `aorus`; see [ARCHITECTURE.md](ARCHITECTURE.md)
 for composition and ownership. Both machines are installed. AORUS is the primary
-desktop, and the owner has deployed the graphical login fix and confirmed success.
+desktop, and the owner has confirmed graphical login, synchronization with main
+and transfer of the complete community wallpaper collection. See
+[AORUS_DISPLAYS.md](AORUS_DISPLAYS.md) for its Hyprland display setup.
 `main` is authoritative; see [SYNCHRONIZATION.md](SYNCHRONIZATION.md) for the safe
 editable-clone replacement and manually managed wallpaper transfer.
 

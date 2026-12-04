@@ -1,4 +1,15 @@
-{ lib, ... }:
+{
+  inputs,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  gamingPackages = import inputs.nixpkgs-lutris {
+    inherit (pkgs.stdenv.hostPlatform) system;
+    config.allowUnfree = true;
+  };
+in
 {
   # Hardware-independent composition, also exercised by the preflight fixture.
   imports = [
@@ -7,7 +18,11 @@
     ../../../profiles/desktop/zen.nix
     ../../../profiles/nvidia
     ../../../profiles/gaming
+    ./displays.nix
   ];
+  xana.gaming.lutrisPackage = gamingPackages.lutris;
+  environment.systemPackages = [ gamingPackages.wowup-cf ];
+
   networking.hostName = "aorus";
   services.displayManager.defaultSession = lib.mkForce "hyprland";
   boot.loader.systemd-boot.enable = true;

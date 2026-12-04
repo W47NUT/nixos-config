@@ -133,27 +133,86 @@ cleanly, remove installer media and reboot yourself. Retain recovery media.
   through the official installer. Do not add Ollama, inference frameworks,
   autonomous agents or CUDA AI packages to this machine.
 
-## EFI filesystem permission follow-up
+## Lutris, Battle.net and WowUp-CF
 
-Read-only live inspection on 2026-11-29 confirmed bootctl warnings that both the
-`/boot` mount backing the random seed and `/boot/loader/random-seed` are world
-accessible. The actual vfat mount uses `fmask=0022,dmask=0022`; both paths report
-mode 0755. This matches the preserved generated hardware file.
+AORUS selects Lutris 0.5.23 and WowUp-CF 2.25.5 from the same dedicated nixpkgs
+pin at `e713fda5ec9fad59317d86214b1ee646a11896ea`, the tested package set.
+Each app ships its upstream launcher and matching FHS library set. The existing
+Battle.net application entry calls `env LUTRIS_SKIP_INIT=1 lutris lutris:rungameid/1`
+through PATH. The Steam shortcut also targets Lutris game ID 1.
+Leave Steam's forced compatibility tool off for this Linux shortcut. If Steam
+cannot resolve the command after a fresh login, set its **Target** to
+`"/run/current-system/sw/bin/lutris"` and keep its existing launch options.
+The system Steam package, Steam GE-Proton, NVIDIA driver, Vulkan, MangoHud and
+32-bit graphics still use the existing system inputs. Lutris settings, prefixes,
+runners and UMU runtimes, and WoW Forever's game, addon, WTF, WowUp and Spoken
+Players TTS files remain user-managed. Nix owns the
+application packages and launcher entries.
 
-The correction is recorded separately from the session-launch fix: a future
-AORUS host-module override should select `fmask=0077,dmask=0077`, followed by an
-owner-operated deployment/remount or reboot and verification of mode 0700. FAT
-permissions come from mount masks, so `chmod` is not a persistent correction.
-Keep the generated hardware capture unchanged and do not change Dell mounts.
-This permission correction is **not applied by the login-fix bundle**.
+An earlier Battle.net launch worked with **GE-Proton 11-15 through UMU** after turning off
+**Configure → System options → Enable Feral GameMode** for that entry. Keep
+that setting for Battle.net. Lutris prepends `gamemoderun` when enabled, and the
+NixOS helper adds both `LD_PRELOAD` and `LD_LIBRARY_PATH` to the UMU launch. The
+tested Lutris uses glibc 2.44, whose libc needs the private
+`__pointer_chk_guard` symbol exported by its matching loader. An isolated test
+with the host's glibc 2.42 loader and Lutris's 2.44 libc reproduced the same
+symbol error. This establishes a loader/library mismatch that fits the symptoms.
+The exact loader selected by Battle.net during the failure remains unverified.
+GameMode stays available to Steam and other games.
+See [Battle.net and WoW diagnostics](AORUS_WOW_DIAGNOSTICS.md) to check the
+active runner and compare a good launch with a flickering one.
 
-Read-only inspection on the installed AORUS system:
+## EFI random-seed filesystem permissions
 
-```sh
-findmnt -M /boot -o TARGET,SOURCE,FSTYPE,OPTIONS
-stat -c '%a %U:%G %n' /boot
+The earlier AORUS ESP mount at `/boot` used `fmask=0022,dmask=0022`, with mode 0755
+on both the mount and the random-seed file. The running AORUS mount now uses
+`fmask=0077,dmask=0077` for root-only access, as declared in the host module.
+The installer-generated hardware file and the existing device and filesystem
+type are preserved. VFAT supplies permissions from mount options. A fresh boot
+applies them without manually changing the live mount or seed.
+
+## Deploy the reviewed workstation
+
+After approval, run this in Zsh from the reviewed checkout on AORUS. The build
+checks the closure without deploying it. The boot action stages a generation
+while leaving the running session active.
+
+```zsh
+cd /etc/nixos-config &&
+  [[ $(hostname) == aorus ]] &&
+  nix build --no-link --no-write-lock-file \
+    'path:/etc/nixos-config#nixosConfigurations.aorus.config.system.build.toplevel' &&
+  sudo nixos-rebuild boot --flake 'path:/etc/nixos-config#aorus' --no-write-lock-file
 ```
 
-No further storage preparation or reinstallation is needed. The login fix is
-deployed, and main is authoritative. Use SYNCHRONIZATION.md to replace the source
-snapshot and transfer wallpapers without activating another system generation.
+When applications are closed and you are ready to boot the staged generation:
+
+```zsh
+[[ $(hostname) == aorus ]] && sudo systemctl reboot
+```
+
+Keep the previous boot-menu generation. If needed, select it from systemd-boot
+and follow [RECOVERY.md](RECOVERY.md).
+
+## Post-deployment acceptance
+
+- In Hyprland, run `lutris --version`, open **Lutris** and **WowUp-CF** from the
+  launcher, and confirm the same games, runner, addon list and game installation.
+  Test the Battle.net desktop and Steam shortcuts separately using the same
+  entry. Keep Feral GameMode off for Battle.net. Launch WoW Forever, check the
+  WTF preferences and Spoken Players voices, and test fullscreen on the G3223D.
+- Run `hyprctl configerrors`, `hyprctl monitors`, and the
+  [display and wallpaper checks](AORUS_DISPLAYS.md). Check the speaker popup
+  on all monitors by switching output and microphone, scrolling and muting.
+- Check the fresh ESP mount and failed units:
+
+  ```zsh
+  findmnt -M /boot -o TARGET,FSTYPE,OPTIONS
+  sudo stat -c '%a %U:%G %n' /boot /boot/loader/random-seed
+  sudo bootctl status
+  systemctl --failed
+  systemctl --user --failed
+  ```
+
+  Expect both `0077` masks and no group or other access to the mount or seed.
+  Check that the random-seed permission warning is gone.

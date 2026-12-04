@@ -7,6 +7,7 @@
   ...
 }:
 let
+  inherit (config.xana.caelestia) extraHyprlandConfig shellPatch;
   inherit (config.users.users.w47nut) home;
   wallpaperDir = "${home}/.local/share/wallpapers/community";
   inherit (pkgs.stdenv.hostPlatform) system;
@@ -30,7 +31,7 @@ let
   '';
   cli =
     (inputs.caelestia-shell.inputs.caelestia-cli.packages.${system}.default.override {
-      discordBin = "vesktop";
+      discordBin = "equibop";
       qtctStyle = "Fusion";
     }).overrideAttrs
       (old: {
@@ -46,6 +47,8 @@ let
       inherit hyprland;
     }).overrideAttrs
       (old: {
+        patches =
+          (old.patches or [ ]) ++ [ ./audio-status.patch ] ++ lib.optional (shellPatch != null) shellPatch;
         # Use NixOS's PAM stack (absolute module paths + unix_chkpwd wrapper),
         # not the bundled Arch pam_unix.so configuration.
         postPatch = (old.postPatch or "") + ''
@@ -94,25 +97,30 @@ let
     fi
     exec caelestia shell -d
   '';
-  dots = pkgs.runCommand "caelestia-hyprland-dotfiles" { } ''
-    cp -r ${inputs.caelestia-dots}/hypr $out
-    chmod -R u+w $out
-    substituteInPlace $out/hyprland/execs.lua \
-      --replace-fail '/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1' '${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1' \
-      --replace-fail 'hl.exec_cmd("/usr/lib/geoclue-2.0/demos/agent")' '-- Static Gammastep coordinates; no Geoclue demo agent on NixOS.' \
-      --replace-fail 'sleep 1 && gammastep' 'sleep 1 && gammastep -l 27.84:-82.79' \
-      --replace-fail 'caelestia shell -d' '${startShell}'
-    # QtEngine is Arch-specific. Fusion + qt6ct is available declaratively.
-    substituteInPlace $out/hyprland/env.lua \
-      --replace-fail '"QT_QPA_PLATFORMTHEME", "qtengine"' '"QT_QPA_PLATFORMTHEME", "qt6ct"'
-    # Reserve vertical arrows for monitor-local workspace navigation.
-    substituteInPlace $out/hyprland/keybinds.lua \
-      --replace-fail '{ "left", "right", "up", "down" }' '{ "left", "right" }' \
-      --replace-fail 'workspace = "-1"' 'workspace = "r-1"' \
-      --replace-fail 'workspace = "+1"' 'workspace = "r+1"' \
-      --replace-fail 'workspace = "-10"' 'workspace = "r-10"' \
-      --replace-fail 'workspace = "+10"' 'workspace = "r+10"'
-  '';
+  dots = pkgs.runCommand "caelestia-hyprland-dotfiles" { } (
+    ''
+      cp -r ${inputs.caelestia-dots}/hypr $out
+      chmod -R u+w $out
+      substituteInPlace $out/hyprland/execs.lua \
+        --replace-fail '/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1' '${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1' \
+        --replace-fail 'hl.exec_cmd("/usr/lib/geoclue-2.0/demos/agent")' '-- Static Gammastep coordinates; no Geoclue demo agent on NixOS.' \
+        --replace-fail 'sleep 1 && gammastep' 'sleep 1 && gammastep -l 27.84:-82.79' \
+        --replace-fail 'caelestia shell -d' '${startShell}'
+      # QtEngine is Arch-specific. Fusion + qt6ct is available declaratively.
+      substituteInPlace $out/hyprland/env.lua \
+        --replace-fail '"QT_QPA_PLATFORMTHEME", "qtengine"' '"QT_QPA_PLATFORMTHEME", "qt6ct"'
+      # Reserve vertical arrows for monitor-local workspace navigation.
+      substituteInPlace $out/hyprland/keybinds.lua \
+        --replace-fail '{ "left", "right", "up", "down" }' '{ "left", "right" }' \
+        --replace-fail 'workspace = "-1"' 'workspace = "r-1"' \
+        --replace-fail 'workspace = "+1"' 'workspace = "r+1"' \
+        --replace-fail 'workspace = "-10"' 'workspace = "r-10"' \
+        --replace-fail 'workspace = "+10"' 'workspace = "r+10"'
+    ''
+    + lib.optionalString (extraHyprlandConfig != null) ''
+      cat ${extraHyprlandConfig} >> "$out/hyprland.lua"
+    ''
+  );
   shellConfig = pkgs.writeText "caelestia-shell.json" (
     builtins.toJSON {
       general.apps = {
@@ -149,6 +157,10 @@ let
           "btop"
         ];
         music.spotify.command = [ "spotify" ];
+        communication.equibop.match = [
+          { class = "equibop"; }
+          { class = "Equibop"; }
+        ];
       };
       theme = {
         enableTerm = false; # Do not recolor terminals outside this session.
@@ -181,6 +193,23 @@ let
   );
 in
 {
+  imports = [
+    {
+      options.xana.caelestia = {
+        extraHyprlandConfig = lib.mkOption {
+          type = lib.types.nullOr lib.types.path;
+          default = null;
+          description = "Host Lua loaded after the Caelestia Hyprland configuration.";
+        };
+        shellPatch = lib.mkOption {
+          type = lib.types.nullOr lib.types.path;
+          default = null;
+          description = "Optional patch to the Caelestia shell for this host.";
+        };
+      };
+    }
+  ];
+
   programs = {
     hyprland = {
       enable = true;
@@ -296,7 +325,7 @@ in
           esac
           ${hyprland}/bin/hyprctl monitors >/dev/null 2>&1
         ''}";
-        ExecStart = "${cli}/bin/caelestia wallpaper -r ${lib.escapeShellArg wallpaperDir}";
+        ExecStart = lib.mkDefault "${cli}/bin/caelestia wallpaper -r ${lib.escapeShellArg wallpaperDir}";
       };
     };
     timers.caelestia-wallpaper-rotate = {

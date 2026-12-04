@@ -7,6 +7,18 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
 
+    # Keep the tested Equibop and T3 Code builds independent of the other package sets.
+    nixpkgs-equibop = {
+      url = "github:NixOS/nixpkgs/c555305170f8bdcc9d420912c04cdf3d6d61d08c";
+      flake = false;
+    };
+
+    # Lutris and WowUp-CF use this tested package set and its FHS libraries.
+    nixpkgs-lutris = {
+      url = "github:NixOS/nixpkgs/e713fda5ec9fad59317d86214b1ee646a11896ea";
+      flake = false;
+    };
+
     dms = {
       url = "github:AvengeMedia/DankMaterialShell/stable";
       inputs.nixpkgs.follows = "nixpkgs";

@@ -1,0 +1,148 @@
+--- a/modules/bar/components/StatusIcons.qml
++++ b/modules/bar/components/StatusIcons.qml
+@@ -15,6 +15,7 @@
+     property color colour: Colours.palette.m3secondary
+     readonly property alias items: iconColumn
+ 
++    readonly property var audioEntry: ({id: "audio"})
+     readonly property int spacing: Tokens.spacing.medium / 2
+ 
+     // Index of the first/last entry that isn't collapsed, for edge margin gating
+@@ -61,7 +62,12 @@
+             model: ScriptModel {
+                 id: model
+ 
+-                values: root.Config.bar.statusIcons.values.filter(e => e.enabled)
++                values: {
++                    const entries = root.Config.bar.statusIcons.values.filter(e => e.enabled || e.id === "audio");
++                    if (!entries.some(e => e.id === "audio"))
++                        entries.unshift(root.audioEntry);
++                    return entries;
++                }
+             }
+ 
+             DelegateChooser {
+--- a/modules/bar/Bar.qml
++++ b/modules/bar/Bar.qml
+@@ -30,8 +30,16 @@
+         }
+     }
+ 
+-    function checkPopout(y: real): void {
++    function statusIconAt(entry: EntryWrapper, y: real): var {
++        const items = (entry.item as StatusIcons).items;
++        return items.childAt(items.width / 2, mapToItem(items, 0, y).y);
++    }
++
++    function checkPopout(y: real, audioClick: bool): void {
+         const ch = childAt(width / 2, y) as EntryWrapper;
++
++        if (audioClick && (ch?.entryId !== "statusIcons" || statusIconAt(ch, y)?.name !== "audio"))
++            return;
+ 
+         if (ch?.entryId !== "tray")
+             closeTray();
+@@ -45,8 +53,12 @@
+         const top = ch.y;
+ 
+         if (id === "statusIcons" && Config.bar.popouts.statusIcons) {
+-            const items = (ch.item as StatusIcons).items;
+-            const icon = items.childAt(items.width / 2, mapToItem(items, 0, y).y);
++            const icon = statusIconAt(ch, y);
++            if (icon?.name === "audio" && !audioClick) {
++                if (popouts.currentName !== "audio")
++                    popouts.hasCurrent = false;
++                return;
++            }
+             if (icon) {
+                 popouts.currentName = icon.name;
+                 popouts.currentCenter = Qt.binding(() => icon.mapToItem(root, 0, icon.implicitHeight / 2).y);
+@@ -77,6 +89,7 @@
+ 
+     function handleWheel(y: real, angleDelta: point): void {
+         const ch = childAt(width / 2, y) as EntryWrapper;
++        const overAudio = ch?.entryId === "statusIcons" && statusIconAt(ch, y)?.name === "audio";
+         if (ch?.entryId === "workspaces" && Config.bar.scrollActions.workspaces) {
+             // Workspace scroll
+             const mon = Hypr.monitorFor(screen);
+@@ -85,13 +98,13 @@
+                 Hypr.dispatch(Hypr.usingLua ? `hl.dsp.workspace.toggle_special("${specialWs.slice(8)}")` : `togglespecialworkspace ${specialWs.slice(8)}`);
+             else if (angleDelta.y < 0 || mon.activeWorkspace?.id > 1)
+                 Hypr.dispatch(Hypr.usingLua ? `hl.dsp.focus({ workspace = "r${angleDelta.y > 0 ? "-" : "+"}1" })` : `workspace r${angleDelta.y > 0 ? "-" : "+"}1`);
+-        } else if (y < screen.height / 2 && Config.bar.scrollActions.volume) {
+-            // Volume scroll on top half
++        } else if ((overAudio || y < screen.height / 2) && Config.bar.scrollActions.volume) {
++            // Volume scroll on the speaker icon or upper bar
+             if (angleDelta.y > 0)
+                 Audio.incrementVolume();
+             else if (angleDelta.y < 0)
+                 Audio.decrementVolume();
+-        } else if (Config.bar.scrollActions.brightness) {
++        } else if (!overAudio && Config.bar.scrollActions.brightness) {
+             // Brightness scroll on bottom half
+             const monitor = Brightness.getMonitorForScreen(screen);
+             if (angleDelta.y > 0)
+--- a/modules/bar/BarWrapper.qml
++++ b/modules/bar/BarWrapper.qml
+@@ -28,8 +28,8 @@
+         (content.item as Bar)?.closeTray();
+     }
+ 
+-    function checkPopout(y: real): void {
+-        (content.item as Bar)?.checkPopout(y);
++    function checkPopout(y: real, audioClick: bool): void {
++        (content.item as Bar)?.checkPopout(y, audioClick);
+     }
+ 
+     function handleWheel(y: real, angleDelta: point): void {
+--- a/modules/drawers/Interactions.qml
++++ b/modules/drawers/Interactions.qml
+@@ -65,6 +65,10 @@
+     hoverEnabled: true
+ 
+     onPressed: event => dragStart = Qt.point(event.x, event.y)
++    onClicked: event => {
++        if (event.button === Qt.LeftButton && event.x < bar.implicitWidth && !popouts.isDetached)
++            bar.checkPopout(event.y, true);
++    }
+     onContainsMouseChanged: {
+         if (!containsMouse) {
+             // Only hide if not activated by shortcut
+@@ -243,7 +247,7 @@
+ 
+         // Show popouts on hover
+         if (x < bar.implicitWidth) {
+-            bar.checkPopout(y);
++            bar.checkPopout(y, false);
+         } else if ((!popouts.currentName.startsWith("traymenu") || ((popouts.current as StackView)?.depth ?? 0) <= 1) && !inLeftPanel(panels.popoutsWrapper, x, y)) {
+             popouts.hasCurrent = false;
+             bar.closeTray();
+--- a/modules/bar/popouts/AudioPopout.qml
++++ b/modules/bar/popouts/AudioPopout.qml
+@@ -102,6 +102,26 @@
+             }
+         }
+ 
++        RowLayout {
++            Layout.fillWidth: true
++
++            IconTextButton {
++                Layout.fillWidth: true
++                enabled: !!Audio.sink?.audio
++                text: Audio.muted ? Tr.tr("Unmute output") : Tr.tr("Mute output")
++                icon: Audio.muted ? "volume_off" : "volume_up"
++                onClicked: Audio.setStreamMuted(Audio.sink, !Audio.muted)
++            }
++
++            IconTextButton {
++                Layout.fillWidth: true
++                enabled: !!Audio.source?.audio
++                text: Audio.sourceMuted ? Tr.tr("Unmute mic") : Tr.tr("Mute mic")
++                icon: Audio.sourceMuted ? "mic_off" : "mic"
++                onClicked: Audio.setStreamMuted(Audio.source, !Audio.sourceMuted)
++            }
++        }
++
+         IconTextButton {
+             Layout.fillWidth: true
+             Layout.topMargin: Tokens.spacing.medium

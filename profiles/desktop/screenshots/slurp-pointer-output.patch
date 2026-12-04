@@ -1,0 +1,116 @@
+--- a/include/slurp.h
++++ b/include/slurp.h
+@@ -55,6 +55,7 @@
+ 	uint32_t border_weight;
+ 	bool display_dimensions;
+ 	bool single_point;
++	bool pointer_output;
+ 	bool restrict_selection;
+ 	struct wl_list boxes; // slurp_box::link
+ 	bool fixed_aspect_ratio;
+--- a/main.c
++++ b/main.c
+@@ -132,6 +132,16 @@
+ 	struct slurp_seat *seat = data;
+ 	struct slurp_output *output = output_from_surface(seat->state, surface);
+ 	if (output == NULL) {
++		return;
++	}
++
++	// Each selection surface is bound to one output. Use the surface
++	// receiving pointer focus and finish without a click or keyboard grab.
++	if (seat->state->pointer_output) {
++		if (seat->state->running && output->logical_geometry.label) {
++			seat->state->result = output->logical_geometry;
++			seat->state->running = false;
++		}
+ 		return;
+ 	}
+ 
+@@ -185,6 +195,9 @@
+ static void pointer_handle_motion(void *data, struct wl_pointer *wl_pointer,
+ 		uint32_t time, wl_fixed_t surface_x, wl_fixed_t surface_y) {
+ 	struct slurp_seat *seat = data;
++	if (seat->state->pointer_output) {
++		return;
++	}
+ 	// the places the cursor moved away from are also dirty
+ 	if (seat->pointer_selection.has_selection) {
+ 		seat_set_outputs_dirty(seat);
+@@ -242,7 +255,7 @@
+ 		uint32_t serial, uint32_t time, uint32_t button,
+ 		uint32_t button_state) {
+ 	struct slurp_seat *seat = data;
+-	if (seat->touch_selection.has_selection) {
++	if (seat->state->pointer_output || seat->touch_selection.has_selection) {
+ 		return;
+ 	}
+ 
+@@ -368,7 +381,7 @@
+ 		struct wl_surface *surface, int32_t id,
+ 		wl_fixed_t x, wl_fixed_t y) {
+ 	struct slurp_seat *seat = data;
+-	if (seat->pointer_selection.has_selection) {
++	if (seat->state->pointer_output || seat->pointer_selection.has_selection) {
+ 		return;
+ 	}
+ 	if (seat->touch_id == TOUCH_ID_EMPTY) {
+@@ -712,6 +725,7 @@
+ 	"  -f s         Set output format.\n"
+ 	"  -o           Select a display output.\n"
+ 	"  -p           Select a single point.\n"
++	"  -P           Print the output under the pointer immediately.\n"
+ 	"  -r           Restrict selection to predefined boxes.\n"
+ 	"  -a w:h       Force aspect ratio.\n";
+ 
+@@ -892,7 +906,7 @@
+ 	char *format = "%x,%y %wx%h\n";
+ 	bool output_boxes = false;
+ 	int w, h;
+-	while ((opt = getopt(argc, argv, "hdb:c:s:B:w:proa:f:F:")) != -1) {
++	while ((opt = getopt(argc, argv, "hdb:c:s:B:w:pProa:f:F:")) != -1) {
+ 		switch (opt) {
+ 		case 'h':
+ 			printf("%s", usage);
+@@ -928,6 +942,11 @@
+ 			}
+ 			break;
+ 		}
++		case 'P':
++			state.pointer_output = true;
++			state.colors.background = 0;
++			format = "%l\n";
++			break;
+ 		case 'p':
+ 			state.single_point = true;
+ 			break;
+@@ -961,7 +980,7 @@
+ 	}
+ 
+ 	wl_list_init(&state.boxes);
+-	if (!isatty(STDIN_FILENO) && !state.single_point) {
++	if (!isatty(STDIN_FILENO) && !state.single_point && !state.pointer_output) {
+ 		char *line = NULL;
+ 		size_t line_size = 0;
+ 		while (getline(&line, &line_size, stdin) >= 0) {
+@@ -1043,10 +1062,11 @@
+ 			ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
+ 			ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT |
+ 			ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM);
+-		zwlr_layer_surface_v1_set_keyboard_interactivity(output->layer_surface, true);
++		zwlr_layer_surface_v1_set_keyboard_interactivity(output->layer_surface, !state.pointer_output);
+ 		zwlr_layer_surface_v1_set_exclusive_zone(output->layer_surface, -1);
+ 		wl_surface_commit(output->surface);
+ 	}
++	state.running = true;
+ 	// second roundtrip for xdg-output
+ 	wl_display_roundtrip(state.display);
+ 
+@@ -1067,7 +1087,6 @@
+ 			wl_compositor_create_surface(state.compositor);
+ 	}
+ 
+-	state.running = true;
+ 	while (state.running && wl_display_dispatch(state.display) != -1) {
+ 		// This space intentionally left blank
+ 	}

@@ -5,10 +5,15 @@ the graphical login fix is deployed, and the owner uses it as the primary deskto
 Repository consolidation preserves existing history, branches, stash and the
 ignored, untracked Dell backup. Source synchronization does not activate a system.
 
+The owner has confirmed the editable checkout is synchronized with main and the
+complete Dell community collection is present on AORUS. The migration and
+transfer procedures below are retained for reference. Keep output state local to
+AORUS as described in [AORUS_DISPLAYS.md](AORUS_DISPLAYS.md).
+
 ## Replace AORUS's installation snapshot with an editable clone
 
-Read-only inspection confirmed that `/etc/nixos-config` is root-owned and has no
-`.git` directory. `/etc/nixos-config.before-login-fix` is a separate retained
+Before the migration, `/etc/nixos-config` was root-owned and had no `.git`
+directory. The current checkout is editable. `/etc/nixos-config.before-login-fix` is a separate retained
 recovery copy. Keep both the working installation snapshot and existing system
 generations. The repository is public; cloning needs no copied credentials.
 Configure GitHub write authentication separately on AORUS when you choose to push;
@@ -74,8 +79,9 @@ git switch -c change/describe-the-change
 nix develop
 ```
 
-`nix develop` supplies Python/lint tools that need not be globally installed;
-AORUS currently has no global `python3`. Commit reviewed source and synchronize
+`nix develop` supplies repository lint tools and Python. The workstation profile
+also puts `python3` and `t3code-desktop` on the system PATH after activation.
+Commit reviewed source and synchronize
 with normal pushes. Future activation is a separate owner decision. Do not run
 `rebuild`, `nixos-rebuild switch`, `boot`, or `test` merely to synchronize source.
 
@@ -148,4 +154,5 @@ is in `community/Surfaces` and will be included in the transfer.
 Browser/Bitwarden/account data, keyrings, credentials, SSH keys, machine identities,
 Creature Lab, Ollama, Docker containers/volumes and development projects are outside
 this synchronization. No broad home-directory rsync or activation is involved.
-The separately recorded EFI mount-permission follow-up remains pending.
+The active AORUS EFI mount now uses the root-only masks documented in
+[AORUS installation](AORUS_INSTALL.md#efi-random-seed-filesystem-permissions).

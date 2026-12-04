@@ -2,11 +2,22 @@
 # Copyright (c) 2025 midischwarz12
 # Copyright (c) 2025 W47NUT
 
-{ pkgs, self, ... }:
+{
+  pkgs,
+  inputs,
+  self,
+  ...
+}:
+let
+  equibopPkgs = import inputs.nixpkgs-equibop {
+    inherit (pkgs.stdenv.hostPlatform) system;
+  };
+in
 {
   imports = [
     ./fonts.nix
     ./ranger.nix
+    ./screenshots
   ];
   services = {
     xserver = {
@@ -74,7 +85,7 @@
   users.users.w47nut = {
     packages = with pkgs; [
       (callPackage ../../packages/bitwarden-desktop { })
-      vesktop
+      equibopPkgs.equibop
       signal-desktop
       telegram-desktop
       element-desktop

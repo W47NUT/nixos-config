@@ -10,9 +10,7 @@ for current composition and validation. Earlier feature results below are histor
 ## Before activation (performed by the owner, not by the implementation agent)
 
 1. Use the reviewed revision selected for deployment. Review the diff, preserve
-   unfinished work and keep the previous boot generation. Main currently
-   predates the Caelestia/Zen work; consolidation waits for validation. Do not
-   automatically pull or switch branches in a worktree with unfinished changes.
+   unfinished work, and keep the previous boot generation.
 2. Back up any existing `~/.config/hypr` and `~/.config/caelestia` directories
    belonging to `w47nut`. This profile declaratively owns upstream Lua files,
    `hypr-vars.lua`, `hypr-user.lua`, `cli.json`, and its dedicated Kitty config.
@@ -42,17 +40,15 @@ forest wallpaper and the dynamic scheme. Existing scheme state is preserved.
 To explicitly enable wallpaper-based colors for pre-existing state:
 
 ```sh
-caelestia wallpaper -f ~/.local/share/wallpapers/xana/forest.png
+caelestia wallpaper -f ~/.local/share/wallpapers/community/forest.png
 caelestia scheme set -n dynamic
 ```
 
 Change wallpapers in the shell or with `caelestia wallpaper -f /path/to/image`.
-The current picker and hourly random rotation use
-`~/.local/share/wallpapers/community`. That collection is manually populated; the
-repository does not create it yet. The bundled `xana` collection supplies the
-first-start forest image. Provisioning the community directory is deferred;
-Stage 1 preserves the current desktop behavior and existing user images. User
-images can also be selected by changing `paths.wallpaperDir` in shell settings.
+The picker and hourly rotation use `~/.local/share/wallpapers/community`, which is
+seeded with bundled images and can be supplemented with personal downloads.
+See [AORUS_DISPLAYS.md](AORUS_DISPLAYS.md) for AORUS's per-output wallpapers,
+display settings and shared palette behavior.
 
 Essential keys:
 
@@ -78,7 +74,9 @@ Essential keys:
 | Ctrl+Alt+Delete | Session menu |
 | Super+R | Obsidian (instead of uninstalled Todoist) |
 | Ctrl+Shift+Escape | btop special workspace, using Kitty |
-| Super+M / Super+D | Spotify / Vesktop special workspace |
+| Super+M / Super+D | Spotify / Equibop special workspace |
+| Super+Shift+S | Drag a region to copy it to the clipboard. Escape cancels. |
+| Print Screen | Copy the entire monitor under the pointer to the clipboard |
 
 Native `r-1`/`r+1` and `r~N` selectors skip workspaces owned by other monitors.
 They create available workspaces as needed; they do not make fixed global
@@ -86,6 +84,52 @@ workspace banks or exactly reproduce Niri's automatic trailing-empty workspace
 model. Workspace labels remain Hyprland's global IDs. The shell is seeded with
 `perMonitor=true`, `showUnoccupied=false` so it displays actual monitor ownership
 rather than synthesizing a global group of empty workspace buttons.
+
+## Discord and screenshots on both hosts
+
+Search for **Equibop** in the application launcher in either session. Its
+packaged desktop entry and icon come from the dedicated `nixpkgs-equibop` input,
+which pins the verified 3.3.4 build and its runtime dependencies. Caelestia's
+Super+D also opens Equibop in the communication workspace. Vesktop's existing
+profile (`${XDG_CONFIG_HOME:-~/.config}/vesktop`) remains available if you return
+to Vesktop. Equibop keeps its own settings and may prompt you to sign in.
+
+Both Hyprland and Niri use the same two screenshot shortcuts. **Super+Shift+S**
+opens Slurp. Drag and release to copy the region, or press **Escape** to cancel
+and keep the previous clipboard contents. **Print Screen** copies the monitor
+containing the pointer, even when keyboard focus is on another monitor. Paste
+the result directly into an application. The shortcut updates the clipboard
+after Grim captures a PNG successfully. A failed capture keeps the old clipboard.
+The session's clipboard history may retain the image. You can find both actions
+in the **Super+/** reference in either session.
+
+The shared desktop profile provides `xana-screenshot`. Hyprland's Print
+binding reads the output name with `hl.get_monitor_at_cursor()` and passes it
+to the command. For Niri, a small patch to the pinned Slurp release adds `-P`,
+which identifies the pointer's output through a transparent Wayland layer
+surface. The early Hyprland hook clears the two upstream bindings so the late
+hook can register each clipboard action once with its own shortcut description.
+
+After activation, check both sessions on each host. Confirm Equibop opens from
+the launcher and that Super+D opens or shows it in Hyprland. Paste a dragged
+region into a chat draft, cancel a second selection with Escape, and verify the
+first image still pastes. On AORUS, put the pointer on a different monitor from
+keyboard focus and verify that Print Screen captures only the pointer's monitor.
+
+## Audio on the bar
+
+Click the speaker icon beside the network and Bluetooth indicators to choose the
+default output or microphone, change output volume, or mute either device.
+Scrolling on the icon adjusts the default output volume wherever the bar places
+the speaker. **Open settings** opens Caelestia's native Audio page for
+per-application controls. The existing advanced PipeWire mixer remains
+available through `pwvucontrol`.
+
+The shared Caelestia package enables the speaker wherever its status icons are
+shown, including on existing installations with writable shell preferences. It
+uses the current wallpaper palette. After deployment, test click, scroll, device
+selection, and both mute buttons on each active display, and confirm the
+Bluetooth popup still opens on hover.
 
 ## Keyboard shortcut reference
 
@@ -116,8 +160,8 @@ unlabelled bindings still appear with their raw dispatcher/argument; add semanti
 labels to the helper when introducing new Lua callbacks. The upstream wheel
 chords both navigate workspaces and interrupt the launcher; identical rows are
 coalesced with that combined meaning. The late `hypr-user.lua`
-hook registers the toggle exactly once. No upstream source or Niri/DMS bindings
-are changed. A private, session-specific control socket closes only this viewer;
+hook registers the Hyprland viewer toggle exactly once. Niri uses its native
+hotkey overlay. A private, session-specific control socket closes the Hyprland viewer;
 there is no broad `pkill fuzzel`. Fuzzel itself permits only one menu per Wayland
 display: dismiss an existing clipboard/emoji menu before opening the reference.
 
@@ -191,19 +235,17 @@ system build is not claimed. Nothing was deployed or activated.
   privileged Brave/Papirus-policy recoloring are not enabled. Zen Browser (beta)
   is the Dell default; Brave stays installed with its user data intact. Browser policies under `/etc` remain disabled.
 
-Night light uses Gammastep with a static approximate Seminole, FL position (the
-owner's current location), avoiding dependence on location-provider availability.
+Night light uses Gammastep with a static location in the Nix configuration.
 NixOS does not ship Arch's Geoclue demo agent, so that autostart is removed.
 Change the coordinates in the Nix adaptation when moving. Sleep shortcut uses suspend, not suspend-then-hibernate;
 actual hibernation depends on machine swap/resume setup and is not provisioned.
 
 ## Historical implementation validation results
 
-These results describe earlier feature work, not tests rerun during Stage 1.
-References below to off-device testing concern a former builder; there is no
-additional active builder. Current infrastructure consists only of the Dell laptop
-and the AORUS desktop awaiting NixOS installation. See
-[CONSOLIDATION_STAGE1.md](CONSOLIDATION_STAGE1.md) for current evaluation-only checks.
+These results describe earlier feature work. References to off-device testing
+concern a former builder. The Dell laptop and the installed AORUS desktop are
+the two active machines. See [CONSOLIDATION_STAGE1.md](CONSOLIDATION_STAGE1.md)
+for the earlier consolidation audit.
 
 - `nix flake check --no-build --keep-going`: passed for x86_64-linux, including
   both NixOS configurations. Existing flake-parts custom-output warnings remain;

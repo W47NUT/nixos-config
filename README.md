@@ -9,7 +9,9 @@ NixOS gaming and development workstations, with exactly two exported hosts:
 
 Both use Zen, shared wallpapers/customization, development tools, Docker,
 NetworkManager, SSH and Tailscale. AORUS additionally enables NVIDIA graphics and
-gaming. Codex is installed independently through OpenAI's official installer.
+gaming. The shared development profile provides Python 3 and the **T3 Code (Beta)**
+launcher in both desktop sessions. T3 Code uses the independently installed Codex
+CLI from OpenAI's official installer.
 Dedicated AI tooling is excluded from AORUS. The Dell's external Creature Lab and
 Ollama environment is outside repository management and remains untouched.
 
@@ -17,7 +19,8 @@ Start with [repository and desktop synchronization](docs/SYNCHRONIZATION.md),
 [AORUS login fix](docs/AORUS_LOGIN_FIX.md),
 [AORUS installation](docs/AORUS_INSTALL.md),
 [architecture](docs/ARCHITECTURE.md), [implementation and validation](docs/IMPLEMENTATION.md),
-[desktop usage and acceptance](docs/CAELESTIA.md), and [recovery](docs/RECOVERY.md).
+[Caelestia user guide](docs/CAELESTIA_USER_GUIDE.md),
+[desktop configuration and acceptance](docs/CAELESTIA.md), and [recovery](docs/RECOVERY.md).
 Xana is the shared visual identity; it is not a third host.
 
 ## Build and deploy

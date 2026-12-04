@@ -9,6 +9,11 @@
   self,
   ...
 }:
+let
+  desktopPackages = import inputs.nixpkgs-equibop { inherit (pkgs.stdenv.hostPlatform) system; };
+  # Use the tested desktop build with the owner's independently installed Codex.
+  t3code = desktopPackages.t3code.override { enableCodex = false; };
+in
 {
   virtualisation.docker.enable = true;
   environment.sessionVariables = {
@@ -44,6 +49,8 @@
       starship
       jj
       ripgrep
+      python3
+      t3code
     ];
   };
   users.users.w47nut = {

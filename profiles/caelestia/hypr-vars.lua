@@ -9,6 +9,9 @@ return {
     cursorTheme = "Bibata-Modern-Ice",
     sleepGestureCmd = "systemctl suspend",
     kbTerminal = { "SUPER + Return", "SUPER + T" },
+    -- The late hook registers clipboard-only actions for these chords.
+    kbScreenshot = "",
+    kbScreenshotFreeze = "",
     -- Replace global numeric/group workspace actions with monitor-local
     -- bindings in hypr-user.lua. The rest of upstream's bindings remain.
     kbGoToWs = "",

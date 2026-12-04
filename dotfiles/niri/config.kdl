@@ -114,7 +114,12 @@ binds {
     Mod+TouchpadScrollLeft  allow-when-locked=true { spawn "lightctl" "up"; }
     Mod+TouchpadScrollRight allow-when-locked=true { spawn "lightctl" "down"; }
 
-    Print       { screenshot; }
+    Print repeat=false hotkey-overlay-title="Copy monitor under cursor to clipboard" {
+        spawn "xana-screenshot" "monitor";
+    }
+    Super+Shift+S repeat=false hotkey-overlay-title="Copy region to clipboard (Esc cancels)" {
+        spawn "xana-screenshot" "region";
+    }
     Shift+Print { screenshot-screen; }
     Ctrl+Print  { screenshot-window; }
 

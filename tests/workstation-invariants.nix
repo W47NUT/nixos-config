@@ -27,9 +27,9 @@ let
     && builtins.elem "niri.service" c.systemd.user.timers.xana-wallust-sync.partOf
     && c.security.pam.services ? caelestia
     && (c.nixpkgs.config.permittedInsecurePackages or [ ]) == [ ];
-  names = map (p: lib.toLower (lib.getName p)) (
-    aorus.environment.systemPackages ++ aorus.users.users.w47nut.packages
-  );
+  aorusPackages = aorus.environment.systemPackages ++ aorus.users.users.w47nut.packages;
+  names = map (p: lib.toLower (lib.getName p)) aorusPackages;
+  versionsOf = name: map lib.getVersion (builtins.filter (p: lib.getName p == name) aorusPackages);
   forbidden =
     name:
     builtins.any (word: lib.hasInfix word name) [
@@ -58,11 +58,13 @@ assert
 assert aorus.services.xserver.videoDrivers == [ "nvidia" ];
 assert aorus.programs.steam.enable && aorus.programs.gamemode.enable;
 assert builtins.all (name: builtins.elem name names) [
-  "lutris"
   "xivlauncher"
   "mangohud"
   "winetricks"
 ];
+# A second version would compete for the same application launchers.
+assert versionsOf "lutris" == [ "0.5.23" ];
+assert versionsOf "wowup-cf" == [ "2.25.5" ];
 assert !(aorus.nixpkgs.config.cudaSupport or false);
 assert !aorus.services.ollama.enable;
 assert !(builtins.any forbidden names);

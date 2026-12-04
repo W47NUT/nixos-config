@@ -1,5 +1,17 @@
 -- Loaded after the complete pinned upstream Caelestia Lua configuration.
 hl.bind("SUPER + slash", hl.dsp.exec_cmd("caelestia-shortcuts"))
+hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("xana-screenshot region"), {
+    description = "Capture · Copy region to clipboard (Esc cancels)",
+})
+hl.bind("Print", function()
+    local monitor = hl.get_monitor_at_cursor()
+    if monitor then
+        local output = "'" .. monitor.name:gsub("'", "'\\''") .. "'"
+        hl.exec_cmd("xana-screenshot monitor " .. output)
+    end
+end, {
+    description = "Capture · Copy monitor under cursor to clipboard",
+})
 -- Share one collection between the shell picker and CLI random-wallpaper actions.
 hl.env("CAELESTIA_WALLPAPERS_DIR", os.getenv("HOME") .. "/.local/share/wallpapers/community")
 hl.config({

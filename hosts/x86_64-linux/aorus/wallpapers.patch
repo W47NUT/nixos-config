@@ -1,0 +1,83 @@
+--- a/modules/background/Background.qml
++++ b/modules/background/Background.qml
+@@ -47,7 +47,7 @@
+                 anchors.fill: parent
+                 active: Config.background.wallpaperEnabled
+ 
+-                sourceComponent: Wallpaper {}
++                sourceComponent: Wallpaper { output: win.modelData.name }
+             }
+ 
+             Visualiser {
+--- a/modules/background/Wallpaper.qml
++++ b/modules/background/Wallpaper.qml
+@@ -12,7 +12,13 @@
+ Item {
+     id: root
+ 
++    required property string output
+     property bool completed
++
++    OutputWallpaper {
++        id: image
++        output: root.output
++    }
+ 
+     Component.onCompleted: completed = true
+ 
+@@ -85,6 +91,8 @@
+     WallpaperImpl {
+         id: impl
+ 
++        source: image.source
++
+         anchors.fill: parent
+     }
+ }
+--- a/modules/lock/LockSurface.qml
++++ b/modules/lock/LockSurface.qml
+@@ -7,6 +7,7 @@
+ import Caelestia.Multimedia
+ import Caelestia.State
+ import qs.components
++import qs.components.widgets
+ import qs.services
+ 
+ WlSessionLockSurface {
+@@ -189,7 +190,12 @@
+         id: wallpaperBackground
+ 
+         Visual {
+-            source: Wallpapers.current
++            source: image.source
++
++            OutputWallpaper {
++                id: image
++                output: root.screen?.name ?? ""
++            }
+             playing: PersistentState.wallpaperPlaying
+         }
+     }
+--- /dev/null
++++ b/components/widgets/OutputWallpaper.qml
+@@ -0,0 +1,20 @@
++import Quickshell.Io
++import qs.services
++import qs.utils
++
++FileView {
++    id: root
++
++    required property string output
++    readonly property string source: imagePath || Wallpapers.current
++    property string imagePath
++
++    // DP-2 retains Caelestia's native picker, previews and shared dynamic scheme.
++    path: output === "DP-1" || output === "HDMI-A-1"
++        ? `${Paths.state}/wallpaper/outputs/${output}.txt` : ""
++    watchChanges: true
++    printErrors: false
++    onFileChanged: reload()
++    onLoaded: imagePath = text().trim()
++    onLoadFailed: imagePath = ""
++}
