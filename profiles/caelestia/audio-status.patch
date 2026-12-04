@@ -45,9 +45,10 @@
 @@ -45,8 +53,12 @@
          const top = ch.y;
  
-         if (id === "statusIcons" && Config.bar.popouts.statusIcons) {
+-        if (id === "statusIcons" && Config.bar.popouts.statusIcons) {
 -            const items = (ch.item as StatusIcons).items;
 -            const icon = items.childAt(items.width / 2, mapToItem(items, 0, y).y);
++        if (id === "statusIcons" && (audioClick || Config.bar.popouts.statusIcons)) {
 +            const icon = statusIconAt(ch, y);
 +            if (icon?.name === "audio" && !audioClick) {
 +                if (popouts.currentName !== "audio")
