@@ -74,12 +74,15 @@ for host in HOSTS:
     with tempfile.TemporaryDirectory(prefix=host + "-first-login-") as tmp:
         home = Path(tmp) / "home"
         home.mkdir(mode=0o700)
+        state_home = home / "custom state"
+        tmpfiles_env = {**os.environ, "HOME": str(home), "XDG_STATE_HOME": str(state_home)}
         rules = Path(tmp) / "user-tmpfiles.conf"
         rules.write_text("\n".join(
             rule.replace("%h", str(home)).replace(config["home"], str(home))
             for rule in config["rules"]
         ) + "\n")
-        run("systemd-tmpfiles", "--user", "--create", "--prefix=" + str(home), str(rules))
+        run("systemd-tmpfiles", "--user", "--create", "--prefix=" + str(home), str(rules),
+            env=tmpfiles_env)
         lua = home / ".config/hypr/hyprland.lua"
         scheme = home / ".config/hypr/scheme/current.lua"
         assert lua.is_file() and lua.is_symlink()
@@ -87,7 +90,8 @@ for host in HOSTS:
         assert scheme.stat().st_mode & 0o777 == 0o600
         assert scheme.stat().st_uid == os.getuid()
         monitor_rules = home / ".config/hypr/aorus-monitors.lua"
-        wallpaper_dir = home / ".local/state/caelestia/wallpaper/outputs"
+        wallpaper_dir = state_home / "caelestia/wallpaper/outputs"
+        assert not (home / ".local/state/caelestia/wallpaper/outputs").exists()
         if host == "aorus":
             assert monitor_rules.is_file() and not monitor_rules.is_symlink()
             assert monitor_rules.stat().st_mode & 0o777 == 0o600
@@ -102,7 +106,8 @@ for host in HOSTS:
 
         # A second provisioning run must preserve writable user state.
         scheme.write_text(scheme.read_text() + "\n-- preserved user palette\n")
-        run("systemd-tmpfiles", "--user", "--create", "--prefix=" + str(home), str(rules))
+        run("systemd-tmpfiles", "--user", "--create", "--prefix=" + str(home), str(rules),
+            env=tmpfiles_env)
         assert scheme.read_text().endswith("-- preserved user palette\n")
         if host == "aorus":
             assert monitor_rules.read_text().endswith("-- kept display settings\n")
@@ -114,7 +119,7 @@ for host in HOSTS:
             "DBUS_SESSION_BUS_ADDRESS",
         }}
         env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"),
-                   XDG_STATE_HOME=str(home / ".local/state"),
+                   XDG_STATE_HOME=str(state_home),
                    XDG_CACHE_HOME=str(home / ".cache"), XDG_RUNTIME_DIR=str(runtime))
         hyprland = Path(entries["hyprland"][0]).with_name("Hyprland")
         output = run(str(hyprland), "--verify-config", env=env,
