@@ -9,3 +9,13 @@ end
 
 hl.config({ cursor = { default_monitor = "DP-2" } })
 hl.workspace_rule({ workspace = "1", monitor = "DP-2", default = true })
+
+hl.window_rule({
+    match = {
+        xwayland = true,
+        initial_class = "^wow[.]exe$",
+        initial_title = "^World of Warcraft$",
+    },
+    tile = true,
+    suppress_event = "maximize",
+})

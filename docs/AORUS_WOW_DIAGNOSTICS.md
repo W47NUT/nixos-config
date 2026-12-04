@@ -11,8 +11,8 @@ runtime update step. UMU can still resolve the latest Proton version.
 
 Battle.net has **Enable Feral GameMode** off and inherits **GE-Proton (Latest)**
 through UMU. Local UMU is 1.4.4, and both GE-Proton11-15 and GE-Proton11-16
-are present. GE-Proton11-15 is from an earlier successful launch. Check the
-actual tool used during the next launch before considering a runner change.
+are present. The successful and flickering comparison launches both used
+GE-Proton11-16, verified from the live WoW processes.
 Changing Proton versions can update the existing prefix.
 [Lutris Wine runner](https://github.com/lutris/lutris/blob/v0.5.23/lutris/runners/wine.py)
 · [Lutris UMU integration](https://github.com/lutris/lutris/blob/v0.5.23/lutris/util/wine/proton.py)
@@ -21,10 +21,25 @@ The running Hyprland 0.55.4 session uses XWayland 24.1.13 and NVIDIA
 595.71.05. All three monitors were active at their saved native modes.
 VRR and direct scanout were off in the observed session, with no game
 running. The AORUS Lua sets the initial cursor output and workspace 1 to
-`DP-2`. There is no WoW or Battle.net placement or fullscreen rule.
-The upstream Caelestia game tag matches certain classes, including
-`steam_app_default`. Check `class` and `tags` during the launch to learn
-which rules apply.
+`DP-2`.
+
+## WoW startup rule
+
+Before the correction, healthy WoW windows opened tiled. A flickering window
+opened floating. Its X11 connection briefly advertised a fixed size, requested
+coordinates that placed the window off-screen on the Dell, and repeatedly sent
+maximize requests. Hyprland 0.55.4 toggles the maximized state on each request.
+[Hyprland maximize handler](https://github.com/hyprwm/Hyprland/blob/a0136d8c04687bb36eb8a28eb9d1ff92aea99704/src/desktop/view/Window.cpp#L1240-L1246)
+
+The [AORUS Hyprland configuration](../hosts/x86_64-linux/aorus/hyprland.lua)
+starts the XWayland window with initial class `wow.exe` and initial title
+`World of Warcraft` tiled and ignores its client maximize requests. Super+F
+remains available for fullscreen. Battle.net uses a different class.
+
+After activation, check that WoW stays on-screen through character selection,
+Super+F works, and Alt+Tab can reach Battle.net and return to WoW on the same
+workspace. These desktop checks are pending. If startup regresses, capture
+the first map before moving the game.
 
 Hyprland tracks two fullscreen states. In the earlier snapshot,
 `fullscreen: 0` means the compositor applied no fullscreen state.
@@ -88,6 +103,3 @@ effects and is independent of Feral GameMode and the game's display mode.
 | WoW stays alive with no mapped window | Check the Battle.net-to-WoW handoff and Wine window lifecycle. |
 | WoW exits | Check Lutris's per-game log and the resolved runner. |
 | Window state stays stable while flicker tracks a monitor or presentation state | Compare one windowed-fullscreen or borderless test on that output. Keep the driver and modes fixed. |
-
-The root cause is still open. Keep the working NVIDIA, XWayland, display,
-and runner configuration until a repeatable comparison narrows the cause.
