@@ -23,7 +23,7 @@ let
           "$out/share/wayland-sessions/hyprland.desktop"
       '';
   fuzzelForCaelestia = pkgs.writeShellScript "caelestia-fuzzel" ''
-    theme="$HOME/.local/state/caelestia/theme/fuzzel.ini"
+    theme="''${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/theme/fuzzel.ini"
     if [ -r "$theme" ]; then
       exec ${pkgs.fuzzel}/bin/fuzzel --config "$theme" "$@"
     fi
@@ -186,7 +186,7 @@ let
           for socket in "$XDG_RUNTIME_DIR"/kitty-caelestia-*; do
             [ -S "$socket" ] || continue
             ${pkgs.kitty}/bin/kitty @ --to "unix:$socket" set-colors --all --configured \
-              "$HOME/.local/state/caelestia/theme/kitty.conf" || true
+              "''${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/theme/kitty.conf" || true
           done
         ''}";
       };

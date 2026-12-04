@@ -118,7 +118,7 @@ def main():
     if args.list:
         print("\n".join(rows))
         return 0
-    state = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state")))
+    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
     return show(rows, state / "caelestia/theme/fuzzel.ini", Path(os.environ["XDG_RUNTIME_DIR"]))
 
 

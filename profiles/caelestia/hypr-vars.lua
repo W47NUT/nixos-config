@@ -1,5 +1,9 @@
 -- Add descriptions through the supported early user hook; no upstream edits.
 require("shortcut-descriptions")
+local state = os.getenv("XDG_STATE_HOME")
+if not state or state == "" then
+    hl.env("XDG_STATE_HOME", os.getenv("HOME") .. "/.local/state")
+end
 return {
     terminal = "kitty --config ~/.config/caelestia/kitty.conf",
     browser = "zen-beta",

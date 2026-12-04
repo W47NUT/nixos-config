@@ -225,7 +225,8 @@ system build is not claimed. Nothing was deployed or activated.
   `current.lua` is runtime-generated. Never link the entire directory to the store.
 - `shell.json` is seeded only when absent and remains writable for interactive
   shell settings. Later rebuilds preserve it; move it aside to reseed defaults.
-- Palette/wallpaper/rendered templates live under `~/.local/state/caelestia`.
+- Palette, wallpaper, and rendered templates live under `$XDG_STATE_HOME/caelestia`.
+  The default state directory is `~/.local/state`.
 - Kitty uses its own Caelestia config and generated theme include. Live color
   reload addresses only its dedicated Unix sockets; no global PTY recoloring.
   Niri uses its own private runtime sockets and socket-only Kitty control.
@@ -237,7 +238,7 @@ system build is not claimed. Nothing was deployed or activated.
   Avizo and other personal apps are retained but are not autostarted here.
 - GTK CSS/dconf and the shared Niri Fuzzel configuration are deliberately not
   rewritten. Caelestia clipboard/emoji menus use a CLI-only Fuzzel wrapper and
-  their own generated theme under `~/.local/state/caelestia/theme`. Shell,
+  their own generated theme under `$XDG_STATE_HOME/caelestia/theme`. Shell,
   Hyprland, Kitty and these menus follow the wallpaper palette without competing
   with the working fallback. Existing personal GTK application styling is kept.
 - Qt uses qt6ct/Fusion as a NixOS-compatible substitute; Arch QtEngine/Darkly and
