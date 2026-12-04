@@ -100,6 +100,9 @@ and keep the previous clipboard contents. **Print Screen** copies the monitor
 containing the pointer, even when keyboard focus is on another monitor. Paste
 the result directly into an application. The shortcut updates the clipboard
 after Grim captures a PNG successfully. A failed capture keeps the old clipboard.
+If a display disconnects during a region selection, Slurp cancels the selection
+because the desktop coordinates may have shifted. Print Screen also cancels
+if Slurp's selected monitor disappears before it can return the output name.
 The session's clipboard history may retain the image. You can find both actions
 in the **Super+/** reference in either session.
 
@@ -109,6 +112,12 @@ to the command. For Niri, a small patch to the pinned Slurp release adds `-P`,
 which identifies the pointer's output through a transparent Wayland layer
 surface. The early Hyprland hook clears the two upstream bindings so the late
 hook can register each clipboard action once with its own shortcut description.
+
+Run `python3 -B tests/test-screenshots.py /path/to/xana-screenshot` with
+Sway, `swaymsg`, `wtype`, and `wl-clipboard` on PATH to check capture and
+output removal in an isolated session. Pass each generated Niri config as
+`--niri-config /path/to/config.kdl` with Niri on PATH to check its screenshot
+bindings. `tests/verify-caelestia.py` checks the Hyprland registrations.
 
 After activation, check both sessions on each host. Confirm Equibop opens from
 the launcher and that Super+D opens or shows it in Hyprland. Paste a dragged

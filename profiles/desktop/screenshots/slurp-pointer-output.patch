@@ -1,6 +1,6 @@
 --- a/include/slurp.h
 +++ b/include/slurp.h
-@@ -55,6 +55,7 @@
+@@ -55,16 +55,19 @@
  	uint32_t border_weight;
  	bool display_dimensions;
  	bool single_point;
@@ -8,20 +8,34 @@
  	bool restrict_selection;
  	struct wl_list boxes; // slurp_box::link
  	bool fixed_aspect_ratio;
+ 	double aspect_ratio;  // h / w
+ 
+ 	struct slurp_box result;
++	struct slurp_output *selected_output;
+ };
+ 
+ struct slurp_output {
+ 	struct wl_output *wl_output;
++	uint32_t registry_name;
+ 	struct slurp_state *state;
+ 	struct wl_list link; // slurp_state::outputs
+ 
 --- a/main.c
 +++ b/main.c
-@@ -132,6 +132,16 @@
+@@ -131,7 +131,17 @@
+ 		wl_fixed_t surface_x, wl_fixed_t surface_y) {
  	struct slurp_seat *seat = data;
  	struct slurp_output *output = output_from_surface(seat->state, surface);
- 	if (output == NULL) {
+-	if (output == NULL) {
++	if (!seat->state->running || output == NULL) {
 +		return;
 +	}
 +
 +	// Each selection surface is bound to one output. Use the surface
 +	// receiving pointer focus and finish without a click or keyboard grab.
 +	if (seat->state->pointer_output) {
-+		if (seat->state->running && output->logical_geometry.label) {
-+			seat->state->result = output->logical_geometry;
++		if (output->logical_geometry.label) {
++			seat->state->selected_output = output;
 +			seat->state->running = false;
 +		}
  		return;
@@ -31,31 +45,155 @@
  static void pointer_handle_motion(void *data, struct wl_pointer *wl_pointer,
  		uint32_t time, wl_fixed_t surface_x, wl_fixed_t surface_y) {
  	struct slurp_seat *seat = data;
-+	if (seat->state->pointer_output) {
++	if (!seat->state->running || seat->state->pointer_output) {
 +		return;
 +	}
  	// the places the cursor moved away from are also dirty
  	if (seat->pointer_selection.has_selection) {
  		seat_set_outputs_dirty(seat);
-@@ -242,7 +255,7 @@
+@@ -242,7 +255,8 @@
  		uint32_t serial, uint32_t time, uint32_t button,
  		uint32_t button_state) {
  	struct slurp_seat *seat = data;
 -	if (seat->touch_selection.has_selection) {
-+	if (seat->state->pointer_output || seat->touch_selection.has_selection) {
++	if (!seat->state->running || seat->state->pointer_output ||
++			seat->touch_selection.has_selection) {
  		return;
  	}
  
-@@ -368,7 +381,7 @@
+@@ -368,7 +382,8 @@
  		struct wl_surface *surface, int32_t id,
  		wl_fixed_t x, wl_fixed_t y) {
  	struct slurp_seat *seat = data;
 -	if (seat->pointer_selection.has_selection) {
-+	if (seat->state->pointer_output || seat->pointer_selection.has_selection) {
++	if (!seat->state->running || seat->state->pointer_output ||
++			seat->pointer_selection.has_selection) {
  		return;
  	}
  	if (seat->touch_id == TOUCH_ID_EMPTY) {
-@@ -712,6 +725,7 @@
+@@ -388,6 +403,9 @@
+ static void touch_handle_up(void *data, struct wl_touch *touch, uint32_t serial,
+ 		uint32_t time, int32_t id) {
+ 	struct slurp_seat *seat = data;
++	if (!seat->state->running || seat->state->pointer_output) {
++		return;
++	}
+ 	handle_selection_end(seat, &seat->touch_selection);
+ 	touch_clear_state(seat);
+ }
+@@ -396,7 +414,7 @@
+ 		uint32_t time, int32_t id, wl_fixed_t x,
+ 		wl_fixed_t y) {
+ 	struct slurp_seat *seat = data;
+-	if (seat->touch_id == id) {
++	if (seat->state->running && seat->touch_id == id) {
+ 		move_seat(seat, x, y, &seat->touch_selection);
+ 		handle_active_selection_motion(seat, &seat->touch_selection);
+ 		seat_set_outputs_dirty(seat);
+@@ -530,13 +548,14 @@
+ };
+ 
+ static void create_output(struct slurp_state *state,
+-		struct wl_output *wl_output) {
++		struct wl_output *wl_output, uint32_t registry_name) {
+ 	struct slurp_output *output = calloc(1, sizeof(struct slurp_output));
+ 	if (output == NULL) {
+ 		fprintf(stderr, "allocation failed\n");
+ 		return;
+ 	}
+ 	output->wl_output = wl_output;
++	output->registry_name = registry_name;
+ 	output->state = state;
+ 	output->scale = 1;
+ 	wl_list_insert(&state->outputs, &output->link);
+@@ -551,20 +570,42 @@
+ 	wl_list_remove(&output->link);
+ 	finish_buffer(&output->buffers[0]);
+ 	finish_buffer(&output->buffers[1]);
+-	wl_cursor_theme_destroy(output->cursor_theme);
+-	zwlr_layer_surface_v1_destroy(output->layer_surface);
++	if (output->cursor_theme) {
++		wl_cursor_theme_destroy(output->cursor_theme);
++	}
++	if (output->layer_surface) {
++		zwlr_layer_surface_v1_destroy(output->layer_surface);
++	}
+ 	if (output->xdg_output) {
+ 		zxdg_output_v1_destroy(output->xdg_output);
+ 	}
+-	wl_surface_destroy(output->surface);
++	if (output->surface) {
++		wl_surface_destroy(output->surface);
++	}
+ 	if (output->frame_callback) {
+ 		wl_callback_destroy(output->frame_callback);
+ 	}
+-	wl_output_destroy(output->wl_output);
++	wl_output_release(output->wl_output);
+ 	free(output->logical_geometry.label);
+ 	free(output);
+ }
+ 
++static void remove_output(struct slurp_output *output) {
++	struct slurp_state *state = output->state;
++
++	// Output removal can invalidate the coordinates of an active region.
++	if (state->selected_output == output ||
++			(!state->pointer_output && output->layer_surface)) {
++		state->selected_output = NULL;
++		state->result = (struct slurp_box){0};
++		state->running = false;
++	}
++	destroy_output(output);
++	if (wl_list_empty(&state->outputs)) {
++		state->running = false;
++	}
++}
++
+ static const struct wl_callback_listener output_frame_listener;
+ 
+ static void send_frame(struct slurp_output *output) {
+@@ -657,7 +698,7 @@
+ static void layer_surface_handle_closed(void *data,
+ 		struct zwlr_layer_surface_v1 *surface) {
+ 	struct slurp_output *output = data;
+-	destroy_output(output);
++	remove_output(output);
+ }
+ 
+ static const struct zwlr_layer_surface_v1_listener layer_surface_listener = {
+@@ -686,16 +727,28 @@
+ 	} else if (strcmp(interface, wl_output_interface.name) == 0) {
+ 		struct wl_output *wl_output =
+ 			wl_registry_bind(registry, name, &wl_output_interface, 3);
+-		create_output(state, wl_output);
++		create_output(state, wl_output, name);
+ 	} else if (strcmp(interface, zxdg_output_manager_v1_interface.name) == 0) {
+ 		state->xdg_output_manager = wl_registry_bind(registry, name,
+ 			&zxdg_output_manager_v1_interface, 2);
+ 	}
+ }
+ 
++static void handle_global_remove(void *data, struct wl_registry *registry,
++		uint32_t name) {
++	struct slurp_state *state = data;
++	struct slurp_output *output;
++	wl_list_for_each(output, &state->outputs, link) {
++		if (output->registry_name == name) {
++			remove_output(output);
++			return;
++		}
++	}
++}
++
+ static const struct wl_registry_listener registry_listener = {
+ 	.global = handle_global,
+-	.global_remove = noop,
++	.global_remove = handle_global_remove,
+ };
+ 
+ static const char usage[] =
+@@ -712,6 +765,7 @@
  	"  -f s         Set output format.\n"
  	"  -o           Select a display output.\n"
  	"  -p           Select a single point.\n"
@@ -63,7 +201,7 @@
  	"  -r           Restrict selection to predefined boxes.\n"
  	"  -a w:h       Force aspect ratio.\n";
  
-@@ -892,7 +906,7 @@
+@@ -892,7 +946,7 @@
  	char *format = "%x,%y %wx%h\n";
  	bool output_boxes = false;
  	int w, h;
@@ -72,7 +210,7 @@
  		switch (opt) {
  		case 'h':
  			printf("%s", usage);
-@@ -928,6 +942,11 @@
+@@ -928,6 +982,11 @@
  			}
  			break;
  		}
@@ -84,7 +222,7 @@
  		case 'p':
  			state.single_point = true;
  			break;
-@@ -961,7 +980,7 @@
+@@ -961,7 +1020,7 @@
  	}
  
  	wl_list_init(&state.boxes);
@@ -93,7 +231,7 @@
  		char *line = NULL;
  		size_t line_size = 0;
  		while (getline(&line, &line_size, stdin) >= 0) {
-@@ -1043,10 +1062,11 @@
+@@ -1043,10 +1102,11 @@
  			ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
  			ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT |
  			ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM);
@@ -106,7 +244,7 @@
  	// second roundtrip for xdg-output
  	wl_display_roundtrip(state.display);
  
-@@ -1067,7 +1087,6 @@
+@@ -1067,11 +1127,13 @@
  			wl_compositor_create_surface(state.compositor);
  	}
  
@@ -114,3 +252,10 @@
  	while (state.running && wl_display_dispatch(state.display) != -1) {
  		// This space intentionally left blank
  	}
+ 
++	if (state.selected_output) {
++		state.result = state.selected_output->logical_geometry;
++	}
+ 	if (state.result.width == 0 && state.result.height == 0) {
+ 		fprintf(stderr, "selection cancelled\n");
+ 		status = EXIT_FAILURE;
