@@ -43,10 +43,11 @@ class RotationTests(unittest.TestCase):
     def rotate(self, outputs=OUTPUTS, *, after_lock=None, default_state=False):
         state_home = "" if default_state else str(self.state.parent.parent)
 
-        def caelestia(command, *, check):
+        def caelestia(command, *, check, env=None):
             self.assertEqual(command[:3], ["caelestia", "wallpaper", "-f"])
             self.assertTrue(check)
             self.assertIn(Path(command[3]), self.images.values())
+            self.assertEqual((env or os.environ)["XDG_STATE_HOME"], str(self.state.parent.parent))
             self.write(PRIMARY, command[3])
 
         def monitors(names):
@@ -75,7 +76,8 @@ class RotationTests(unittest.TestCase):
         after = self.assignments()
         self.assertCountEqual(after, before, [image.stem for image in after])
         self.assertTrue(all(old != new for old, new in zip(before, after, strict=True)))
-        cli.assert_called_once_with(["caelestia", "wallpaper", "-f", str(after[0])], check=True)
+        self.assertEqual(cli.call_count, 1)
+        self.assertEqual(cli.call_args.args[0], ["caelestia", "wallpaper", "-f", str(after[0])])
         self.assertFalse((self.home / ".local/state").exists())
 
     def test_two_images_keep_both_in_use_when_all_monitors_start_alike(self):
@@ -102,10 +104,11 @@ class RotationTests(unittest.TestCase):
     def test_one_image_and_default_state_path(self):
         self.state = self.home / ".local/state/caelestia/wallpaper"
         a = self.image("A.png")
-        self.write(PRIMARY, a)
         cli = self.rotate(default_state=True)
 
         self.assertEqual(self.assignments(), [a] * 3)
+        self.assertEqual(cli.call_count, 1)
+        cli = self.rotate(default_state=True)
         cli.assert_not_called()
 
     def test_empty_collection_keeps_saved_assignments(self):

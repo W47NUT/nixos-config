@@ -2,6 +2,7 @@
 
 import argparse
 import fcntl
+from itertools import product
 import json
 import os
 from pathlib import Path
@@ -44,7 +45,10 @@ def valid_image(path):
 
 def set_wallpaper(output, path):
     if output == PRIMARY:
-        subprocess.run(["caelestia", "wallpaper", "-f", str(path)], check=True)
+        subprocess.run(
+            ["caelestia", "wallpaper", "-f", str(path)], check=True,
+            env={**os.environ, "XDG_STATE_HOME": str(STATE.parent)},
+        )
         return
 
     destination = state_file(output)
@@ -93,21 +97,30 @@ def select_wallpaper(outputs):
 def rotate(outputs):
     images = list({path.resolve() for path in COLLECTION.rglob("*") if valid_image(path)})
     if not images:
-        raise RuntimeError(f"No images found in {COLLECTION}")
+        return
 
-    current = {output: current_wallpaper(output) for output in outputs}
+    current = [current_wallpaper(output) for output in outputs]
+    in_use = set(current)
+    random.shuffle(images)
+    images.sort(key=in_use.__contains__)
+    # One extra candidate lets every display exclude its current image.
+    candidates = images[:len(outputs) + 1]
+    assignments = max(
+        product(candidates, repeat=len(outputs)),
+        key=lambda assignment: (
+            len(set(assignment)),
+            sum(image != old for image, old in zip(assignment, current, strict=True)),
+            sum(image not in in_use for image in assignment),
+        ),
+    )
     failures = []
-    for output in outputs:
-        unused = [image for image in images if image not in current.values()]
-        alternatives = [image for image in images if image != current[output]]
-        image = random.choice(unused or alternatives or images)
-        if image != current[output]:
-            try:
-                set_wallpaper(output, image)
-            except (OSError, subprocess.CalledProcessError) as error:
-                failures.append(f"{output}: {error}")
-            else:
-                current[output] = image
+    for output, old, image in zip(outputs, current, assignments, strict=True):
+        if image == old:
+            continue
+        try:
+            set_wallpaper(output, image)
+        except (OSError, subprocess.CalledProcessError) as error:
+            failures.append(f"{output}: {error}")
     if failures:
         raise RuntimeError("\n".join(failures))
 

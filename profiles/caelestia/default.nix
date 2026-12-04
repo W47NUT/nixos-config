@@ -81,12 +81,13 @@ let
         pkgs.dbus
       ]
     }:$PATH
-    dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE
+    export XDG_STATE_HOME="''${XDG_STATE_HOME:-$HOME/.local/state}"
+    dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE XDG_STATE_HOME
     # A user timer left over from a previous Niri login must not wake DMS.
     systemctl --user stop dms.service xana-wallust-sync.timer xana-wallust-sync.service
     first_start=0
-    [ -s "$HOME/.local/state/caelestia/scheme.json" ] || first_start=1
-    if [ ! -s "$HOME/.local/state/caelestia/wallpaper/path.txt" ]; then
+    [ -s "$XDG_STATE_HOME/caelestia/scheme.json" ] || first_start=1
+    if [ ! -s "$XDG_STATE_HOME/caelestia/wallpaper/path.txt" ]; then
       caelestia wallpaper -f "${../../assets/wallpapers/xana/forest.png}"
     fi
     if [ "$first_start" = 1 ]; then

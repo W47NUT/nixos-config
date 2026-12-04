@@ -62,9 +62,9 @@ in
   systemd.user = {
     tmpfiles.users.w47nut.rules = [
       "C %h/.config/hypr/aorus-monitors.lua 0600 - - - ${./monitors.lua}"
-      "d %h/.local/state/caelestia/wallpaper/outputs 0700 - - -"
-      "C %h/.local/state/caelestia/wallpaper/outputs/HDMI-A-1.txt 0600 - - - ${lgWallpaper}"
-      "C %h/.local/state/caelestia/wallpaper/outputs/DP-1.txt 0600 - - - ${acerWallpaper}"
+      "d %S/caelestia/wallpaper/outputs 0700 - - -"
+      "C %S/caelestia/wallpaper/outputs/HDMI-A-1.txt 0600 - - - ${lgWallpaper}"
+      "C %S/caelestia/wallpaper/outputs/DP-1.txt 0600 - - - ${acerWallpaper}"
     ];
     services.caelestia-wallpaper-rotate.serviceConfig.ExecStart = "${wallpapers}/bin/aorus-wallpapers --rotate";
   };
