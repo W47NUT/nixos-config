@@ -59,7 +59,8 @@ effects and is independent of Feral GameMode and the game's display mode.
  hyprctl -j monitors | jq '[.[] |
    {id,name,width,height,refreshRate,vrr,focused,workspace:.activeWorkspace.id,
     directScanoutTo,activelyTearing}]'
- ps -eo pid,ppid,comm | awk +   'tolower($3) ~ /^(umu-run|wine(64)?(-preloader)?|wineserver(64)?|battle\.net\.exe|wow(-64)?\.exe)$/'
+ ps -eo pid,ppid,comm |
+   awk 'tolower($3) ~ /^(umu-run|wine(64)?(-preloader)?|wineserver(64)?|battle\.net\.exe|wow(-64)?\.exe)$/'
  ```
 
 4. With the matching process alive, check Lutris's game log for the
