@@ -66,8 +66,8 @@ the active column into view. **Super+F** toggles fullscreen,
 - Click the speaker on the bar for outputs, microphones, volume, and mute.
   Scroll over the icon to adjust volume. Open **Audio** in Nexus for
   per-app volume, or press **Ctrl+Alt+V** for the PipeWire mixer.
-  In this build, the speaker stays visible, and click-to-open requires
-  **Popout on hover** to be enabled in the status icon settings.
+  The speaker stays visible and opens on click with either **Popout on hover**
+  setting.
 - Open Utilities at the bottom edge, or run `caelestia shell drawers toggle utilities`.
   The panel includes Wi-Fi, Bluetooth, microphone, wallpaper rotation,
   notifications, recording, and the game and idle controls.
