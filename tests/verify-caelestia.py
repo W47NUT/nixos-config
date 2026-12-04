@@ -80,6 +80,13 @@ file:close()
     registered = [line.split("\t") for line in (home / "registered-shortcuts.tsv").read_text().splitlines()]
     slash = [entry for entry in registered if entry[0].lower().replace(" ", "") == "super+slash"]
     assert slash == [["SUPER + slash", "Reference · Keyboard shortcuts"]], slash
+    for chord, description in [
+        ("print", "Capture · Copy monitor under cursor to clipboard"),
+        ("super+shift+s", "Capture · Copy region to clipboard (Esc cancels)"),
+    ]:
+        screenshots = [label for key, label in registered if key.lower().replace(" ", "") == chord]
+        assert screenshots == [description], (chord, screenshots)
+    print("PASS: Hyprland registers both screenshot chords once")
     assert all(len(entry) == 2 and entry[1] for entry in registered), registered
     assert ["SUPER + Down", "Workspaces · Next monitor-local workspace"] in registered
     assert ["SUPER + SHIFT + 0", "Workspaces · Move silently to monitor-local workspace 10"] in registered
