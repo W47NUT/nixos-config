@@ -62,7 +62,9 @@ def verify(rows, theme, home, fuzzel, sway, wtype):
                         if dismissal == "toggle":
                             assert viewer.show(rows, theme, runtime) == 0
                         else:
-                            subprocess.run([wtype, "-k", "Escape" if dismissal == "escape" else "Return"], check=True)
+                            key = "Escape" if dismissal == "escape" else "Return"
+                            # Keep the virtual keyboard connected while Fuzzel handles the key.
+                            subprocess.run([wtype, "-k", key, "-s", "250"], check=True)
                         proc.join(timeout=5)
                         assert proc.exitcode == 0, (dismissal, proc.exitcode)
                         print(f"PASS: real Fuzzel launch + {dismissal} dismissal (headless Sway/pixman)")
