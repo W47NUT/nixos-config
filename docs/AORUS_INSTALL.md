@@ -162,6 +162,24 @@ GameMode stays available to Steam and other games.
 See [Battle.net and WoW diagnostics](AORUS_WOW_DIAGNOSTICS.md) to check the
 active runner and compare a good launch with a flickering one.
 
+### WowUp-CF sandbox limitation
+
+The pinned WowUp-CF 2.25.5 desktop launcher inherits `--no-sandbox` from the
+upstream desktop entry. The flag disables Chromium's sandbox for all processes,
+including renderers and utility processes. See [Electron's process sandboxing
+documentation](https://www.electronjs.org/docs/latest/tutorial/sandbox#disabling-chromiums-sandbox-testing-only).
+
+The FHS wrapper provides the expected Linux libraries and filesystem layout. It
+still allows access to user files. If malicious content gains code execution in
+an unsandboxed process, it could read or modify files available to your account,
+including WoW addons and settings. The investigation did not complete the
+isolated graphical acceptance test and found no evidence of compromise.
+
+The package and launcher remain pinned to preserve the working addon workflow.
+Explicit owner acceptance of this security debt is pending. Defer the launcher
+correction until a sandboxed launch can be verified with the existing addon
+workflow in an isolated graphical session.
+
 ## EFI random-seed filesystem permissions
 
 The earlier AORUS ESP mount at `/boot` used `fmask=0022,dmask=0022`, with mode 0755
