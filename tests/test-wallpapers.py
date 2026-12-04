@@ -23,9 +23,9 @@ class RotationTests(unittest.TestCase):
         self.collection.mkdir(parents=True)
         self.images = {}
 
-    def image(self, name):
+    def image(self, name, *, contents=None):
         path = self.collection / name
-        path.touch()
+        path.write_bytes(name.encode() if contents is None else contents)
         self.images[name] = path
         return path
 
@@ -61,7 +61,7 @@ class RotationTests(unittest.TestCase):
                 monitors(outputs), monitors(outputs if after_lock is None else after_lock)
             ]) as hyprctl,
             patch("subprocess.run", side_effect=caelestia) as cli,
-            patch("random.choice", side_effect=min),
+            patch("random.shuffle", side_effect=list.sort),
         ):
             runpy.run_path(str(SCRIPT), run_name="__main__")
         hyprctl.assert_called_with(["hyprctl", "-j", "monitors"])
@@ -79,6 +79,21 @@ class RotationTests(unittest.TestCase):
         self.assertEqual(cli.call_count, 1)
         self.assertEqual(cli.call_args.args[0], ["caelestia", "wallpaper", "-f", str(after[0])])
         self.assertFalse((self.home / ".local/state").exists())
+
+    def test_rotation_changes_images_even_when_the_collection_contains_copies(self):
+        before = [b"A", b"B", b"C"]
+        for output, contents in zip(OUTPUTS, before, strict=True):
+            initial = self.home / f"bundled-{output}.png"
+            initial.write_bytes(contents)
+            self.write(output, initial)
+            self.image(f"{contents.decode()}.png", contents=contents)
+        self.image("A-copy.png", contents=b"A")
+
+        self.rotate()
+
+        after = [path.read_bytes() for path in self.assignments()]
+        self.assertCountEqual(after, before)
+        self.assertTrue(all(old != new for old, new in zip(before, after, strict=True)))
 
     def test_two_images_keep_both_in_use_when_all_monitors_start_alike(self):
         a, b = (self.image(name) for name in ("A.png", "B.png"))

@@ -54,7 +54,8 @@ renderer for each desktop and wallpaper-based lock background.
 
 The existing hourly user timer picks separately for each connected AORUS
 display. It avoids both the current image and other active displays' images
-when the collection is large enough. Disconnected displays retain their
+when the collection is large enough. Identical copies count as one image.
+Disconnected displays retain their
 selections. The timer runs only in the active Hyprland session. The Dell laptop
 retains its existing global picker and rotation.
 

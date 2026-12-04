@@ -1,7 +1,9 @@
 """Choose and rotate Caelestia wallpapers for AORUS's connected displays."""
 
 import argparse
+from collections import defaultdict
 import fcntl
+from hashlib import file_digest
 from itertools import product
 import json
 import os
@@ -34,13 +36,37 @@ def state_file(output):
 
 def current_wallpaper(output):
     try:
-        return Path(state_file(output).read_text().strip())
+        path = state_file(output).read_text().strip()
+        return Path(path).resolve() if path else None
     except FileNotFoundError:
         return None
 
 
 def valid_image(path):
     return path.suffix.lower() in EXTENSIONS and path.is_file()
+
+
+def image_identities(paths):
+    by_size = defaultdict(list)
+    for path in paths:
+        try:
+            by_size[path.stat().st_size].append(path)
+        except OSError:
+            continue
+
+    identities = {}
+    for size, group in by_size.items():
+        # Only files of the same size can be byte-identical copies.
+        if len(group) == 1:
+            identities[group[0]] = (size, None)
+            continue
+        for path in group:
+            try:
+                with path.open("rb") as image:
+                    identities[path] = (size, file_digest(image, "sha256").digest())
+            except OSError:
+                continue
+    return identities
 
 
 def set_wallpaper(output, path):
@@ -95,11 +121,15 @@ def select_wallpaper(outputs):
 
 
 def rotate(outputs):
-    images = list({path.resolve() for path in COLLECTION.rglob("*") if valid_image(path)})
+    paths = {path.resolve() for path in COLLECTION.rglob("*") if valid_image(path)}
+    current_paths = [current_wallpaper(output) for output in outputs]
+    identities = image_identities(paths | {path for path in current_paths if path is not None})
+    collection = {identities[path]: path for path in paths if path in identities}
+    images = list(collection)
     if not images:
         return
 
-    current = [current_wallpaper(output) for output in outputs]
+    current = [identities.get(path) for path in current_paths]
     in_use = set(current)
     random.shuffle(images)
     images.sort(key=in_use.__contains__)
@@ -118,7 +148,7 @@ def rotate(outputs):
         if image == old:
             continue
         try:
-            set_wallpaper(output, image)
+            set_wallpaper(output, collection[image])
         except (OSError, subprocess.CalledProcessError) as error:
             failures.append(f"{output}: {error}")
     if failures:
