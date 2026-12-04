@@ -46,7 +46,7 @@ with tempfile.TemporaryDirectory(prefix="caelestia-verify-") as tmp:
     for name in ["hypr-vars.lua", "hypr-user.lua", "shortcut-descriptions.lua"]:
         shutil.copyfile(ROOT / "profiles/caelestia" / name, personal / name)
     env = {**os.environ, "HOME": tmp, "XDG_CONFIG_HOME": str(home / ".config"),
-           "XDG_STATE_HOME": str(home / ".local/state")}
+           "XDG_STATE_HOME": str(home / "custom state")}
     # Observe real registrations while still forwarding every call to Hyprland.
     # This is not a mock compositor response; the actual parser validates them.
     probe = hyprconf / "verify-shortcuts.lua"
@@ -123,12 +123,15 @@ file:close()
     run(str(cli / "bin/caelestia"), "wallpaper", "-f",
         str(ROOT / "assets/wallpapers/xana/forest.png"), env=env)
     run(str(cli / "bin/caelestia"), "scheme", "set", "-n", "dynamic", env=env)
-    palette = json.loads((home / ".local/state/caelestia/scheme.json").read_text())
+    state = Path(env["XDG_STATE_HOME"]) / "caelestia"
+    assert Path((state / "wallpaper/path.txt").read_text()) == ROOT / "assets/wallpapers/xana/forest.png"
+    assert not (home / ".local/state/caelestia").exists()
+    palette = json.loads((state / "scheme.json").read_text())
     assert palette["name"] == "dynamic"
-    rendered = (home / ".local/state/caelestia/theme/kitty.conf").read_text()
+    rendered = (state / "theme/kitty.conf").read_text()
     assert len(rendered.splitlines()) == 21
     assert all(re.fullmatch(r"\w+\s+#[0-9a-fA-F]{6}", line) for line in rendered.splitlines())
-    fuzzel_theme = (home / ".local/state/caelestia/theme/fuzzel.ini").read_text()
+    fuzzel_theme = (state / "theme/fuzzel.ini").read_text()
     assert "{{" not in fuzzel_theme
     assert not (home / ".config/fuzzel").exists()
     assert not (home / ".config/gtk-3.0").exists()
@@ -140,8 +143,8 @@ file:close()
         probe_module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(probe_module)
         fuzzel = Path(os.environ["CAELESTIA_TEST_FUZZEL"])
-        run(str(fuzzel / "bin/fuzzel"), "--config", str(home / ".local/state/caelestia/theme/fuzzel.ini"), "--check-config")
+        run(str(fuzzel / "bin/fuzzel"), "--config", str(state / "theme/fuzzel.ini"), "--check-config")
         rows = [f"{key:<42}  {description}" for key, description in sorted(registered)]
-        probe_module.verify(rows, home / ".local/state/caelestia/theme/fuzzel.ini", home,
+        probe_module.verify(rows, state / "theme/fuzzel.ini", home,
                             fuzzel, os.environ["CAELESTIA_TEST_SWAY"], os.environ["CAELESTIA_TEST_WTYPE"])
 print("PASS: NixOS invariants, complete Lua config, native selectors, NixOS PAM patch, CLI smoke test")
