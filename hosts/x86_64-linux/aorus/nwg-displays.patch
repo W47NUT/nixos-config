@@ -59,17 +59,31 @@
                  line = item[:-2]  # split "Hz"
 --- a/nwg_displays/main.py
 +++ b/nwg_displays/main.py
-@@ -1052,8 +1052,7 @@
-         else:
-             save_list_to_text_file(backup, path)
+@@ -1043,17 +1043,13 @@
+         create_display_buttons()
+
+     elif os.getenv("HYPRLAND_INSTANCE_SIGNATURE"):
+-        # For Hyprland: backup is a tuple (lines_conf, lines_lua), restore both
+-        if isinstance(backup, tuple):
+-            lua_path = path.removesuffix(".conf") + ".lua" if path.endswith(".conf") else "~/.config/hypr/monitors.lua"
+-            save_list_to_text_file(backup[0], path)
+-            if backup[1]:
+-                save_list_to_text_file(backup[1], lua_path)
+-        else:
+-            save_list_to_text_file(backup, path)
++        for file, contents in backup.items():
++            if contents is None:
++                file.unlink(missing_ok=True)
++            else:
++                file.write_bytes(contents)
          confirm_win.close()
 -        # Don't execute any command here, just save the file and wait for Hyprland to notice and apply the change.
 -        # Let's give it some time to do it before refreshing UI.
 +        hyprctl("reload")
          GLib.timeout_add(2000, create_display_buttons)
- 
+
      elif os.getenv("NIRI_SOCKET"):
-@@ -1250,6 +1249,9 @@
+@@ -1250,6 +1246,9 @@
          config["profile-bound-wallpapers"] = True
          save_json(config, config_file)
  
@@ -79,7 +93,7 @@
      # Initialize the profile manager
      global profile_manager
      profile_manager = ProfileManager(config_dir, config, voc)
-@@ -1567,6 +1569,9 @@
+@@ -1567,6 +1566,9 @@
      provider.load_from_data(css)
  
      window.show_all()
@@ -89,3 +103,108 @@
  
      # Gtk.Fixed does not respect expand properties. That's why we need
      # to scale the window automagically if opened as a floating_con
+--- a/nwg_displays/settings_applier/settings_applier.py
++++ b/nwg_displays/settings_applier/settings_applier.py
+@@ -4,4 +4,5 @@
+ import json
+ import time
++from pathlib import Path
+ from nwg_displays.tools import (
+     hyprctl,
+@@ -19,4 +20,15 @@
+ from nwg_displays.tools import get_config
+
++LUA_STRING_ESCAPES = str.maketrans({
++    '"': '\\"',
++    "\\": "\\\\",
++    **{chr(code): f"\\{code:03d}" for code in range(32)},
++})
++
++
++def _lua_string(value):
++    return '"' + value.translate(LUA_STRING_ESCAPES) + '"'
++
++
+ class SettingsApplier:
+     @staticmethod
+@@ -67,8 +79,8 @@
+                 name = d["name"]
+             else:
+-                desc_safe = d["description"].replace("#", "##")
+-                name = f"desc:{desc_safe}"
++                name = f'desc:{d["description"]}'
+
+-            lua_props = [f'    output = "{name}"']
++            lua_props = [f"    output = {_lua_string(name)}"]
++            name = name.replace("#", "##")
+
+             if not d["active"]:
+@@ -97,5 +109,5 @@
+                 if d.get("mirror"):
+                     conf_line += f",mirror,{d['mirror']}"
+-                    lua_props.append(f'    mirror = "{d["mirror"]}"')
++                    lua_props.append(f'    mirror = {_lua_string(d["mirror"])}')
+
+                 if d.get("ten_bit"):
+@@ -430,12 +442,19 @@
+         lines_lua = [header.replace("#", "--")]
+
+-        for db in display_buttons:
+-            name = (
+-                db.name
+-                if not use_desc
+-                else "desc:{}".format(db.description.replace("#", "##"))
+-            )
++        conf_path = Path(outputs_path).expanduser()
++        lua_path = (
++            conf_path.with_suffix(".lua")
++            if conf_path.suffix == ".conf"
++            else Path("~/.config/hypr/monitors.lua").expanduser()
++        )
++        backup = {
++            path: path.read_bytes() if path.exists() else None
++            for path in (conf_path, lua_path)
++        }
+
+-            lua_props = [f'    output = "{name}"']
++        for db in display_buttons:
++            name = db.name if not use_desc else f"desc:{db.description}"
++            lua_props = [f"    output = {_lua_string(name)}"]
++            name = name.replace("#", "##")
+
+             if db.name in outputs_activity and not outputs_activity[db.name]:
+@@ -456,5 +475,5 @@
+                 if db.mirror:
+                     conf_line += f",mirror,{db.mirror}"
+-                    lua_props.append(f'    mirror = "{db.mirror}"')
++                    lua_props.append(f"    mirror = {_lua_string(db.mirror)}")
+
+                 if db.ten_bit:
+@@ -475,25 +494,9 @@
+             lines_lua.append(f"hl.monitor({{\n{lua_table}\n}})")
+
+-        backup_conf = []
+-        if os.path.isfile(outputs_path):
+-            backup_conf = load_text_file(outputs_path).splitlines()
+-
+-        outputs_path_lua = (
+-            outputs_path.removesuffix(".conf") + ".lua"
+-            if outputs_path.endswith(".conf")
+-            else "~/.config/hypr/monitors.lua"
+-        )
+-
+-        backup_lua = []
+-        if os.path.isfile(outputs_path_lua):
+-            backup_lua = load_text_file(outputs_path_lua).splitlines()
+-
+-        save_list_to_text_file(lines_conf, outputs_path)
+-        save_list_to_text_file(lines_lua, outputs_path_lua)
++        save_list_to_text_file(lines_conf, conf_path)
++        save_list_to_text_file(lines_lua, lua_path)
+
+         hyprctl("reload")
+
+-        backup = (backup_conf, backup_lua)
+-
+         if create_confirm_win_callback:
+             create_confirm_win_callback(backup, outputs_path, config_dir, profile_name)

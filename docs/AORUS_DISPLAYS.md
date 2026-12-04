@@ -24,7 +24,8 @@ Wayland, XWayland and Wine application must honor.
 Open **Display Settings** from the Caelestia launcher or run `aorus-displays`.
 Drag the display rectangles to match your desk. Select a rectangle to set its
 mode and scale. Apply and choose **Keep** if the result is usable. **Restore**
-and the confirmation timeout reload the previous saved layout.
+and the confirmation timeout put back the previous files and reload Hyprland.
+An empty file stays empty, and a file created by the rejected layout is removed.
 
 The packaged nwg-displays 0.4.3 already generates both `*.conf` and `*.lua`.
 The previous Caelestia entry point loaded neither output file. Hyprland 0.55.4
@@ -84,10 +85,11 @@ and log in to Hyprland.
    `hyprctl monitors` and check all three positions and modes. Move the pointer
    across the upper and lower edges and confirm each screen's Caelestia bar,
    workspace controls and launcher respond.
-2. Move one screen slightly in **Display Settings**, apply and let the timer
-   expire. Confirm the old arrangement returns. Apply a valid layout and keep
-   it, then log out and back in to confirm it persists. For fractional scaling,
-   use a value Hyprland accepts for the corresponding mode.
+2. Move one screen slightly in **Display Settings**, apply, and choose **Restore**.
+   Repeat and let the timer expire. Confirm the old arrangement returns both
+   times. Apply a valid layout and keep it, then log out and back in to confirm
+   it persists. For fractional scaling, use a value Hyprland accepts for the
+   corresponding mode.
 3. Pick three different images, including one in a collection subdirectory.
    Check that only the selected display changes. With the dynamic scheme active,
    verify that changing the G3223D updates the shared theme and changing the
